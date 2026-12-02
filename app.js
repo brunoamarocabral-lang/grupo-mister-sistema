@@ -122,7 +122,7 @@ function injectLayoutAndActionStyles() {
     .modal-overlay select,
     .modal-overlay textarea {
       max-width: 100% !important;
-      min-width: 0 !important;
+     min-width: 0 !important;
       box-sizing: border-box !important;
       font-size: 0.86rem !important;
     }
@@ -143,9 +143,7 @@ function injectLayoutAndActionStyles() {
       font-weight: 600 !important;
       line-height: 1.25 !important;
     }
-  `;
-  document.head.appendChild(style);
-}
+
     /* Histórico de vendas sempre apenas em cards */
     #btnToggleListModel,
     #salesTableView {
