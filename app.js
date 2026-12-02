@@ -901,19 +901,111 @@ function initMobileSidebarToggle() {
 }
 
 // ============================================================================
-// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP
+// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP (SEMPRE ON + FALLBACK OFFLINE PRESERVADO)
 // ============================================================================
+let cloudReconnectTimerId = null;
+let cloudKeepAliveTimerId = null;
+let isPullingCloudState = false;
+let cloudConsecutiveFailures = 0;
+let manualOfflineModeEnabled = false;
+
+function setCloudPillOnline(pill, label = 'PostgreSQL Sincronizado') {
+  if (!pill) return;
+  pill.className = 'badge-tag badge-receita';
+  pill.innerHTML = `<i class="ph ph-cloud-check"></i> ${label}`;
+}
+
+function setCloudPillReconnecting(pill, label = 'Conectando ao Servidor...') {
+  if (!pill) return;
+  pill.className = 'badge-tag badge-info';
+  pill.innerHTML = `<i class="ph ph-arrows-clockwise"></i> ${label}`;
+}
+
+function setCloudPillOffline(pill, label = 'Modo Offline / Preview') {
+  if (!pill) return;
+  pill.className = 'badge-tag badge-warning';
+  pill.innerHTML = `<i class="ph ph-cloud-slash"></i> ${label}`;
+}
+
+function setCloudPillLocalReady(pill, label = 'Modo Local (Pronto p/ Sync)') {
+  if (!pill) return;
+  pill.className = 'badge-tag badge-info';
+  pill.innerHTML = `<i class="ph ph-hard-drives"></i> ${label}`;
+}
+
+// Função preservada: permite ativar/desativar o modo offline manualmente quando desejado
+window.setOfflineMode = function (enabled = true) {
+  manualOfflineModeEnabled = Boolean(enabled);
+  const pill = document.getElementById('cloudSyncPill');
+  if (typeof persistLocalOnly === 'function') {
+    persistLocalOnly();
+  }
+  if (manualOfflineModeEnabled) {
+    setCloudPillOffline(pill, 'Modo Offline / Preview');
+  } else {
+    cloudConsecutiveFailures = 0;
+    setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
+    if (authToken) {
+      CloudSyncEngine.pullState(true);
+    }
+  }
+};
+
+window.isOfflineModeActive = function () {
+  return manualOfflineModeEnabled || (typeof navigator !== 'undefined' && navigator.onLine === false);
+};
+
+function scheduleCloudReconnect(delayMs = 1500) {
+  if (cloudReconnectTimerId || manualOfflineModeEnabled) return;
+  cloudReconnectTimerId = setTimeout(async () => {
+    cloudReconnectTimerId = null;
+    if (authToken && !manualOfflineModeEnabled) {
+      await CloudSyncEngine.pullState(true);
+    }
+  }, delayMs);
+}
+
+async function pingBackendKeepAlive() {
+  if (manualOfflineModeEnabled || typeof BACKEND_API_URL === 'undefined' || !BACKEND_API_URL) return;
+  try {
+    await fetch(`${BACKEND_API_URL}/health`, {
+      method: 'GET',
+      cache: 'no-store'
+    });
+  } catch (_) {
+    // Silencioso para não interromper o fluxo do sistema
+  }
+}
+
 const CloudSyncEngine = {
   async pullState(notifyNewNuvem = true) {
-    if (!authToken) return false;
+    if (!authToken || isPullingCloudState) return false;
+    isPullingCloudState = true;
     const pill = document.getElementById('cloudSyncPill');
+
+    if (window.isOfflineModeActive()) {
+      if (typeof persistLocalOnly === 'function') persistLocalOnly();
+      setCloudPillOffline(pill, 'Modo Offline / Preview');
+      scheduleCloudReconnect(2000);
+      isPullingCloudState = false;
+      return false;
+    }
+
+    setCloudPillReconnecting(pill, cloudConsecutiveFailures > 0 ? 'Reconectando ao Servidor...' : 'Sincronizando PostgreSQL...');
+
     try {
-      const res = await fetch(`${BACKEND_API_URL}/api/state`, { headers: getAuthHeaders() });
+      const res = await fetch(`${BACKEND_API_URL}/api/state`, {
+        headers: getAuthHeaders(),
+        cache: 'no-store'
+      });
+
       if (res.status === 401) {
         logoutCurrentSession(false);
         return false;
       }
+
       if (res.ok) {
+        cloudConsecutiveFailures = 0;
         const data = await res.json();
         const p = data ? (data.state || data.payload) : null;
         if (p && typeof p === 'object') {
@@ -925,73 +1017,121 @@ const CloudSyncEngine = {
           if (Array.isArray(p.quotes)) quotes = p.quotes;
           if (Array.isArray(p.finEntries)) finEntries = p.finEntries;
 
-          normalizeSalesArray();
-          syncSalesToFinanceEntries();
-          persistLocalOnly();
-          renderAll();
+          if (typeof normalizeSalesArray === 'function') normalizeSalesArray();
+          if (typeof syncSalesToFinanceEntries === 'function') syncSalesToFinanceEntries();
+          if (typeof persistLocalOnly === 'function') persistLocalOnly();
+          if (typeof renderAll === 'function') renderAll();
 
-          const pendingShippingSales = sales.filter(
+          const pendingShippingSales = (Array.isArray(sales) ? sales : []).filter(
             s => (s.orderStatus || 'Em Separação') === 'Em Separação' && s.shippingMethod && s.shippingMethod !== 'Retirada na Loja'
           );
 
-          if (notifyNewNuvem) {
-            const brandNewOrders = pendingShippingSales.filter(s => !seenShippingOrderIds.has(String(s.id)));
-            brandNewOrders.forEach(order => {
-              seenShippingOrderIds.add(String(order.id));
-              triggerNewShippingNotification(order);
-            });
-          } else {
-            pendingShippingSales.forEach(order => seenShippingOrderIds.add(String(order.id)));
+          if (typeof seenShippingOrderIds !== 'undefined' && seenShippingOrderIds) {
+            if (notifyNewNuvem) {
+              const brandNewOrders = pendingShippingSales.filter(s => !seenShippingOrderIds.has(String(s.id)));
+              brandNewOrders.forEach(order => {
+                seenShippingOrderIds.add(String(order.id));
+                if (typeof triggerNewShippingNotification === 'function') {
+                  triggerNewShippingNotification(order);
+                }
+              });
+            } else {
+              pendingShippingSales.forEach(order => seenShippingOrderIds.add(String(order.id)));
+            }
           }
         }
-        if (pill) {
-          pill.className = 'badge-tag badge-receita';
-          pill.innerHTML = '<i class="ph ph-cloud-check"></i> PostgreSQL Sincronizado';
-        }
+
+        setCloudPillOnline(pill, 'PostgreSQL Sincronizado');
         return true;
       }
-    } catch (_) {
-      if (pill) {
-        pill.className = 'badge-tag badge-warning';
-        pill.innerHTML = '<i class="ph ph-cloud-slash"></i> Modo Offline / Preview';
+
+      cloudConsecutiveFailures += 1;
+      if (typeof persistLocalOnly === 'function') persistLocalOnly();
+      if (cloudConsecutiveFailures >= 3) {
+        setCloudPillOffline(pill, 'Modo Offline / Preview');
+      } else {
+        setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
       }
+      scheduleCloudReconnect(1500);
+      return false;
+    } catch (_) {
+      cloudConsecutiveFailures += 1;
+      if (typeof persistLocalOnly === 'function') persistLocalOnly();
+      if (cloudConsecutiveFailures >= 3) {
+        setCloudPillOffline(pill, 'Modo Offline / Preview');
+      } else {
+        setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
+      }
+      scheduleCloudReconnect(1500);
+      return false;
+    } finally {
+      isPullingCloudState = false;
     }
-    return false;
   },
 
   async pushState(payload) {
     const pill = document.getElementById('cloudSyncPill');
+    if (typeof persistLocalOnly === 'function') {
+      persistLocalOnly();
+    }
     if (!authToken) return false;
+
+    if (window.isOfflineModeActive()) {
+      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
+      scheduleCloudReconnect(2000);
+      return false;
+    }
+
     try {
       const res = await fetch(`${BACKEND_API_URL}/api/state`, {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({ state: payload })
       });
+
       if (res.status === 401) {
         logoutCurrentSession(false);
         return false;
       }
-      if (res.ok && pill) {
-        pill.className = 'badge-tag badge-receita';
-        pill.innerHTML = '<i class="ph ph-cloud-check"></i> Nuvem Sincronizada';
+
+      if (res.ok) {
+        cloudConsecutiveFailures = 0;
+        setCloudPillOnline(pill, 'Nuvem Sincronizada');
         return true;
       }
+
+      cloudConsecutiveFailures += 1;
+      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
+      scheduleCloudReconnect(1500);
+      return false;
     } catch (_) {
-      if (pill) {
-        pill.className = 'badge-tag badge-info';
-        pill.innerHTML = '<i class="ph ph-hard-drives"></i> Modo Local (Pronto p/ Sync)';
-      }
+      cloudConsecutiveFailures += 1;
+      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
+      scheduleCloudReconnect(1500);
+      return false;
     }
-    return false;
   }
 };
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    cloudConsecutiveFailures = 0;
+    if (authToken && !manualOfflineModeEnabled) {
+      CloudSyncEngine.pullState(true);
+    }
+  });
+}
+
 setInterval(() => {
-  if (authToken) {
+  if (authToken && !manualOfflineModeEnabled) {
     CloudSyncEngine.pullState(true);
   }
 }, 15000);
+
+if (!cloudKeepAliveTimerId) {
+  pingBackendKeepAlive();
+  cloudKeepAliveTimerId = setInterval(pingBackendKeepAlive, 240000);
+}
 
 // ============================================================================
 // NOTIFICAÇÃO DE ENVIOS
@@ -1017,7 +1157,9 @@ function playShippingNotificationSound() {
 
 function triggerNewShippingNotification(sale) {
   if (!sale || !sale.shippingMethod || sale.shippingMethod === 'Retirada na Loja') return;
-  seenShippingOrderIds.add(String(sale.id));
+  if (typeof seenShippingOrderIds !== 'undefined' && seenShippingOrderIds) {
+    seenShippingOrderIds.add(String(sale.id));
+  }
   playShippingNotificationSound();
   const banner = document.getElementById('newShippingAlertBanner');
   const titleEl = document.getElementById('shippingBannerTitle');
@@ -1028,7 +1170,9 @@ function triggerNewShippingNotification(sale) {
     textEl.textContent = `Cliente: ${sale.client} • Itens: ${sale.items}${sale.shippingNotes ? ' • Destino: ' + sale.shippingNotes : ''}`;
     banner.style.display = 'flex';
   }
-  showToast(`🔔 Novo envio (${sale.shippingMethod})${originLabel} na fila de Separação!`);
+  if (typeof showToast === 'function') {
+    showToast(`🔔 Novo envio (${sale.shippingMethod})${originLabel} na fila de Separação!`);
+  }
 }
 
 window.dismissShippingBanner = function () {
