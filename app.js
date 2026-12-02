@@ -967,9 +967,11 @@ function scheduleCloudReconnect(delayMs = 1500) {
 
 async function pingBackendKeepAlive() {
   if (manualOfflineModeEnabled || typeof BACKEND_API_URL === 'undefined' || !BACKEND_API_URL) return;
+  if (typeof authToken === 'undefined' || !authToken) return;
   try {
-    await fetch(`${BACKEND_API_URL}/health`, {
+    await fetch(`${BACKEND_API_URL}/api/state`, {
       method: 'GET',
+      headers: typeof getAuthHeaders === 'function' ? getAuthHeaders() : {},
       cache: 'no-store'
     });
   } catch (_) {
