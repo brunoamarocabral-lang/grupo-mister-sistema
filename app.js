@@ -5623,102 +5623,135 @@ function initStockModule() {
 }
 
 function renderStock() {
-  ensureStockToolbarActions();
-  ensureStockOperationalMetricsCards();
-  ensureStockSegmentedFilterControls();
-  ensureStockTableHeaderWithoutBatch();
+  try {
+    if (typeof ensureStockToolbarActions === 'function') ensureStockToolbarActions();
+    if (typeof ensureStockOperationalMetricsCards === 'function') ensureStockOperationalMetricsCards();
+    if (typeof ensureStockSegmentedFilterControls === 'function') ensureStockSegmentedFilterControls();
+    if (typeof ensureStockTableHeaderWithoutBatch === 'function') ensureStockTableHeaderWithoutBatch();
 
-  const canManageStock = hasStockAccess();
-  const tbody = document.getElementById('tableStockDetailed');
-  if (!tbody) return;
+    const list = Array.isArray(products) ? products : [];
+    const canManageStock = typeof hasStockAccess === 'function' ? Boolean(hasStockAccess()) : true;
+    const tbody = document.getElementById('tableStockDetailed');
+    if (!tbody) return;
 
-  const totalUnits = products.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-  const lowStockCount = products.filter(p => (Number(p.qty) || 0) > 0 && (Number(p.qty) || 0) <= 2).length;
-  const outOfStockCount = products.filter(p => (Number(p.qty) || 0) === 0).length;
+    const totalUnits = list.reduce((acc, p) => acc + (Number(p?.qty) || 0), 0);
+    const lowStockCount = list.filter(p => {
+      const q = Number(p?.qty) || 0;
+      return q > 0 && q <= 2;
+    }).length;
+    const outOfStockCount = list.filter(p => (Number(p?.qty) || 0) === 0).length;
 
-  const setOpTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-  setOpTxt('gmStockOpTotalUnits', totalUnits);
-  setOpTxt('gmStockOpSkus', products.length);
-  setOpTxt('gmStockOpLow', lowStockCount);
-  setOpTxt('gmStockOpOut', outOfStockCount);
+    const setOpTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    setOpTxt('gmStockOpTotalUnits', totalUnits);
+    setOpTxt('gmStockOpSkus', list.length);
+    setOpTxt('gmStockOpLow', lowStockCount);
+    setOpTxt('gmStockOpOut', outOfStockCount);
 
-  const term = (document.getElementById('stockSearchInput')?.value || '').toLowerCase().trim();
-  const cond = document.getElementById('stockConditionFilter')?.value || 'todos';
+    const term = String(document.getElementById('stockSearchInput')?.value || '').toLowerCase().trim();
+    const cond = String(document.getElementById('stockConditionFilter')?.value || 'todos');
 
-  const filtered = products.filter(p => {
-    const qtyNum = Number(p.qty) || 0;
-    const costNum = Number(p.cost) || 0;
-    const hasSupplier = Boolean(String(p.supplier || '').trim());
-    const isDecant = isDecantProduct(p);
-    const isExpAlert = isExpiringOrExpiredProduct(p);
+    const onlyInStock = typeof stockOnlyInStockFilter !== 'undefined' ? stockOnlyInStockFilter : 'all';
+    const supplierFilter = typeof stockSupplierFilter !== 'undefined' ? stockSupplierFilter : 'all';
+    const lowStockFilter = typeof stockLowStockFilter !== 'undefined' ? stockLowStockFilter : 'all';
+    const formatFilter = typeof stockFormatFilter !== 'undefined' ? stockFormatFilter : 'all';
+    const expiryFilter = typeof stockExpiryAlertFilter !== 'undefined' ? stockExpiryAlertFilter : 'all';
+    const hasCostFilter = typeof stockHasCostFilter !== 'undefined' ? stockHasCostFilter : 'all';
 
-    const matchTerm = !term
-      || p.name.toLowerCase().includes(term)
-      || p.id.toLowerCase().includes(term)
-      || (p.supplier || '').toLowerCase().includes(term)
-      || (p.battery || '').toLowerCase().includes(term);
+    const filtered = list.filter(p => {
+      if (!p || typeof p !== 'object') return false;
+      const qtyNum = Number(p.qty) || 0;
+      const costNum = Number(p.cost) || 0;
+      const nameStr = String(p.name || '');
+      const idStr = String(p.id || '');
+      const supplierStr = String(p.supplier || '');
+      const batchStr = String(p.battery || p.batch || '');
+      const condStr = String(p.condition || '');
+      const hasSupplier = Boolean(supplierStr.trim());
+      const isDecant = typeof isDecantProduct === 'function' ? Boolean(isDecantProduct(p)) : false;
+      const isExpAlert = typeof isExpiringOrExpiredProduct === 'function' ? Boolean(isExpiringOrExpiredProduct(p)) : false;
 
-    const matchCond = cond === 'todos' || p.condition === cond;
-    const matchInStock = stockOnlyInStockFilter !== 'yes' || qtyNum > 0;
-    const matchSupplier = stockSupplierFilter === 'all'
-      || (stockSupplierFilter === 'yes' && hasSupplier)
-      || (stockSupplierFilter === 'no' && !hasSupplier);
-    const matchLowStock = stockLowStockFilter !== 'yes' || (qtyNum > 0 && qtyNum <= 2);
-    const matchFormat = stockFormatFilter === 'all'
-      || (stockFormatFilter === 'decant' && isDecant)
-      || (stockFormatFilter === 'bottle' && !isDecant);
-    const matchExpiry = stockExpiryAlertFilter !== 'expiring' || isExpAlert;
-    const matchHasCost = stockHasCostFilter === 'all'
-      || (stockHasCostFilter === 'yes' && costNum > 0)
-      || (stockHasCostFilter === 'no' && costNum <= 0);
+      const matchTerm = !term
+        || nameStr.toLowerCase().includes(term)
+        || idStr.toLowerCase().includes(term)
+        || supplierStr.toLowerCase().includes(term)
+        || batchStr.toLowerCase().includes(term);
 
-    return matchTerm && matchCond && matchInStock && matchSupplier && matchLowStock && matchFormat && matchExpiry && matchHasCost;
-  });
+      const matchCond = cond === 'todos' || condStr === cond;
+      const matchInStock = onlyInStock !== 'yes' || qtyNum > 0;
+      const matchSupplier = supplierFilter === 'all'
+        || (supplierFilter === 'yes' && hasSupplier)
+        || (supplierFilter === 'no' && !hasSupplier);
+      const matchLowStock = lowStockFilter !== 'yes' || (qtyNum > 0 && qtyNum <= 2);
+      const matchFormat = formatFilter === 'all'
+        || (formatFilter === 'decant' && isDecant)
+        || (formatFilter === 'bottle' && !isDecant);
+      const matchExpiry = expiryFilter !== 'expiring' || isExpAlert;
+      const matchHasCost = hasCostFilter === 'all'
+        || (hasCostFilter === 'yes' && costNum > 0)
+        || (hasCostFilter === 'no' && costNum <= 0);
 
-  if (filtered.length === 0) {
-    const colSpan = canManageStock ? 9 : 7;
-    tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; color:var(--text-muted); padding:1.25rem;">Nenhum item encontrado para os filtros selecionados.</td></tr>`;
-    return;
+      return matchTerm && matchCond && matchInStock && matchSupplier && matchLowStock && matchFormat && matchExpiry && matchHasCost;
+    });
+
+    if (filtered.length === 0) {
+      const colSpan = canManageStock ? 9 : 7;
+      tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; color:var(--text-muted); padding:1.25rem;">Nenhum item encontrado para os filtros selecionados.</td></tr>`;
+      return;
+    }
+
+    const formatMoney = typeof fmtBRL === 'function'
+      ? fmtBRL
+      : (v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+    const formatDate = typeof formatDateSafe === 'function' ? formatDateSafe : (d => d || '-');
+
+    tbody.innerHTML = filtered.map(p => {
+      const priceNum = Number(p.price) || 0;
+      const costNum = Number(p.cost) || 0;
+      const qtyNum = Number(p.qty) || 0;
+      const margin = priceNum > 0 ? (((priceNum - costNum) / priceNum) * 100).toFixed(1) : '0.0';
+      const isDecant = typeof isDecantProduct === 'function' ? Boolean(isDecantProduct(p)) : false;
+      const expiryBadge = typeof renderCriticalExpiryBadge === 'function' ? (renderCriticalExpiryBadge(p.expiry) || '') : '';
+      const formatBadge = isDecant
+        ? `<span class="badge-tag badge-warning" style="margin-left:4px;">Decant</span>`
+        : `<span class="badge-tag badge-info" style="margin-left:4px;">Frasco</span>`;
+
+      const qtyBadgeClass = qtyNum === 0
+        ? 'badge-despesa'
+        : (qtyNum <= 2 ? 'badge-warning' : 'badge-receita');
+
+      const actionBtn = typeof renderStockActionButton === 'function' ? renderStockActionButton(p.id) : '';
+      const extraInfo = p.battery || p.batch || '';
+
+      return `
+        <tr>
+          <td style="white-space:nowrap;"><strong>${String(p.id || '')}</strong></td>
+          <td>
+            <strong>${String(p.name || '')}</strong>
+            <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">
+              Fornecedor: ${p.supplier ? `<span style="color:#cbd5e1;">${String(p.supplier)}</span>` : `<span style="color:#fbbf24;">Sem fornecedor</span>`}
+            </div>
+          </td>
+          <td>
+            <span class="badge-tag badge-info">${String(p.condition || '-')}</span>
+            ${formatBadge}
+            ${extraInfo ? `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${String(extraInfo)}</div>` : ''}
+          </td>
+          <td style="white-space:nowrap;">${formatDate(p.expiry)}${expiryBadge}</td>
+          ${canManageStock ? `<td class="admin-only-col" style="white-space:nowrap; color:#fbbf24;">${formatMoney(costNum)}</td>` : ''}
+          <td style="white-space:nowrap;"><strong style="color:#34d399;">${formatMoney(priceNum)}</strong></td>
+          ${canManageStock ? `<td class="admin-only-col" style="white-space:nowrap;"><span class="badge-tag badge-receita">${margin}%</span></td>` : ''}
+          <td style="white-space:nowrap;"><span class="badge-tag ${qtyBadgeClass}">${qtyNum} un.</span></td>
+          <td style="white-space:nowrap;">${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Erro em renderStock:', err);
   }
-
-  tbody.innerHTML = filtered.map(p => {
-    const margin = (p.price && p.price > 0) ? (((p.price - (p.cost || 0)) / p.price) * 100).toFixed(1) : '0.0';
-    const qtyNum = Number(p.qty) || 0;
-    const isDecant = isDecantProduct(p);
-    const expiryBadge = renderCriticalExpiryBadge(p.expiry);
-    const formatBadge = isDecant
-      ? `<span class="badge-tag badge-warning" style="margin-left:4px;">Decant</span>`
-      : `<span class="badge-tag badge-info" style="margin-left:4px;">Frasco</span>`;
-
-    const qtyBadgeClass = qtyNum === 0
-      ? 'badge-despesa'
-      : (qtyNum <= 2 ? 'badge-warning' : 'badge-receita');
-
-    return `
-      <tr>
-        <td style="white-space:nowrap;"><strong>${p.id}</strong></td>
-        <td>
-          <strong>${p.name}</strong>
-          <div style="font-size:0.73rem; color:var(--text-muted); margin-top:2px;">
-            Fornecedor: ${p.supplier ? `<span style="color:#cbd5e1;">${p.supplier}</span>` : `<span style="color:#fbbf24;">Sem fornecedor</span>`}
-          </div>
-        </td>
-        <td>
-          <span class="badge-tag badge-info">${p.condition}</span>
-          ${formatBadge}
-          ${p.battery ? `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${p.battery}</div>` : ''}
-        </td>
-        <td style="white-space:nowrap;">${formatDateSafe(p.expiry)}${expiryBadge}</td>
-        ${canManageStock ? `<td class="admin-only-col" style="white-space:nowrap; color:#fbbf24;">${fmtBRL(p.cost || 0)}</td>` : ''}
-        <td style="white-space:nowrap;"><strong style="color:#34d399;">${fmtBRL(p.price || 0)}</strong></td>
-        ${canManageStock ? `<td class="admin-only-col" style="white-space:nowrap;"><span class="badge-tag badge-receita">${margin}%</span></td>` : ''}
-        <td style="white-space:nowrap;"><span class="badge-tag ${qtyBadgeClass}">${qtyNum} un.</span></td>
-        <td style="white-space:nowrap;">${renderStockActionButton(p.id)}</td>
-      </tr>
-    `;
-  }).join('');
 }
-
 // ============================================================================
 // MÓDULO DE TROCAS E DEVOLUÇÕES (RMA)
 // ============================================================================
