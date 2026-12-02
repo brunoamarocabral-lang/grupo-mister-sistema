@@ -1586,34 +1586,41 @@ function initGlobalKeyboardShortcuts() {
   });
 }
 
+function safeCall(fnName, ...args) {
+  const fn = window[fnName] ?? (typeof globalThis[fnName] === 'function' ? globalThis[fnName] : null);
+  if (typeof fn === 'function') {
+    return fn(...args);
+  }
+}
+
 function startApp() {
-  injectLayoutAndActionStyles();
-  applyBrandLogoEverywhere();
-  initMobileSidebarToggle();
-  initGlobalKeyboardShortcuts();
-  initLoginByCredentials();
-  ensureCommercialStockSubtabInMenuAndSection();
-  initNavigation();
-  initSalesAndPdv();
-  initEditSaleModule();
-  initViewSaleModule();
-  initViewStockProductModule();
-  initOrderObsModule();
-  initOrderTrackingModule();
-  initShipmentsModule();
-  initNuvemshopImportModule();
-  initThermalLabelsModule();
-  initQuotesModule();
-  initWarrantiesAndFiscalModule();
-  initSimulators();
-  initClientsModule();
-  initStockModule();
-  initCommercialStockCatalogModule();
-  initRmaModule();
-  initFinanceModule();
-  initCashAndTools();
-  syncSalesToFinanceEntries();
-  renderAll();
+  safeCall('injectLayoutAndActionStyles');
+  safeCall('applyBrandLogoEverywhere');
+  safeCall('initMobileSidebarToggle');
+  safeCall('initGlobalKeyboardShortcuts');
+  safeCall('initLoginByCredentials');
+  safeCall('ensureCommercialStockSubtabInMenuAndSection');
+  safeCall('initNavigation');
+  safeCall('initSalesAndPdv');
+  safeCall('initEditSaleModule');
+  safeCall('initViewSaleModule');
+  safeCall('initViewStockProductModule');
+  safeCall('initOrderObsModule');
+  safeCall('initOrderTrackingModule');
+  safeCall('initShipmentsModule');
+  safeCall('initNuvemshopImportModule');
+  safeCall('initThermalLabelsModule');
+  safeCall('initQuotesModule');
+  safeCall('initWarrantiesAndFiscalModule');
+  safeCall('initSimulators');
+  safeCall('initClientsModule');
+  safeCall('initStockModule');
+  safeCall('initCommercialStockCatalogModule');
+  safeCall('initRmaModule');
+  safeCall('initFinanceModule');
+  safeCall('initCashAndTools');
+  safeCall('syncSalesToFinanceEntries');
+  safeCall('renderAll');
 }
 
 if (document.readyState === 'loading') {
@@ -1623,22 +1630,22 @@ if (document.readyState === 'loading') {
 }
 
 function renderAll() {
-  renderDashboard();
-  renderShipments();
-  renderSales();
-  renderQuickStock();
-  renderCommercialStockCatalog();
-  renderRecompraAndBatches();
-  renderQuotes();
-  renderWarranties();
-  renderClients();
-  renderStock();
-  renderRma();
-  renderFinance();
-  renderAccountsTable();
-  populateSelectDropdowns();
-  updateTaxSimulator();
-  updateUpgradeSimulator();
+  safeCall('renderDashboard');
+  safeCall('renderShipments');
+  safeCall('renderSales');
+  safeCall('renderQuickStock');
+  safeCall('renderCommercialStockCatalog');
+  safeCall('renderRecompraAndBatches');
+  safeCall('renderQuotes');
+  safeCall('renderWarranties');
+  safeCall('renderClients');
+  safeCall('renderStock');
+  safeCall('renderRma');
+  safeCall('renderFinance');
+  safeCall('renderAccountsTable');
+  safeCall('populateSelectDropdowns');
+  safeCall('updateTaxSimulator');
+  safeCall('updateUpgradeSimulator');
 }
 
 // ============================================================================
