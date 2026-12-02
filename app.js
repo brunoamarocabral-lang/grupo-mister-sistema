@@ -820,9 +820,22 @@ function applyBrandLogoEverywhere() {
 }
 
 function saveAll() {
-  syncSalesToFinanceEntries();
-  persistLocalOnly();
-  CloudSyncEngine.pushState({ products, clients, sales, warranties, quotes, finEntries });
+  if (typeof syncSalesToFinanceEntries === 'function') {
+    syncSalesToFinanceEntries();
+  }
+  if (typeof persistLocalOnly === 'function') {
+    persistLocalOnly();
+  }
+  if (window.CloudSyncEngine && typeof CloudSyncEngine.pushState === 'function') {
+    CloudSyncEngine.pushState({
+      products: typeof products !== 'undefined' ? products : [],
+      clients: typeof clients !== 'undefined' ? clients : [],
+      sales: typeof sales !== 'undefined' ? sales : [],
+      warranties: typeof warranties !== 'undefined' ? warranties : [],
+      quotes: typeof quotes !== 'undefined' ? quotes : [],
+      finEntries: typeof finEntries !== 'undefined' ? finEntries : []
+    });
+  }
 }
 
 const fmtBRL = (val) => Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -859,7 +872,6 @@ function setMobileSidebarOpen(open) {
     }
   }
 }
-
 function initMobileSidebarToggle() {
   const btnOpen = document.getElementById('btnMobileMenuToggle');
   const btnClose = document.getElementById('btnCloseMobileSidebar');
