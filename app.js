@@ -1721,6 +1721,11 @@ window.removeLoginAccount = async function (id) {
     showToast('Erro de conexão com o servidor.');
   }
 };
+window.closeAllGithubActionMenus = function () {
+  document.querySelectorAll('.gm-gh-dropdown.open').forEach((menu) => {
+    menu.classList.remove('open');
+  });
+};
 
 // ============================================================================
 // 4. INICIALIZAÇÃO GERAL
