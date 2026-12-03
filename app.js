@@ -3752,6 +3752,32 @@ const tbody = document.getElementById('tableClientsDetailed') || document.getEle
     `;
   }).join('');
 }
+window.openNewProductModal = function () {
+  const overlay = document.getElementById('productModalOverlay');
+  if (!overlay) return;
+
+  const form = document.getElementById('formNewProduct');
+  if (form) form.reset();
+
+  const editIdEl = document.getElementById('editProdId');
+  if (editIdEl) editIdEl.value = '';
+
+  const titleEl = document.getElementById('productModalTitle');
+  if (titleEl) {
+    titleEl.innerHTML = `<i class="ph ph-package"></i> Cadastrar Fragrância`;
+  }
+
+  const delBtn = document.getElementById('btnDeleteProductInModal');
+  if (delBtn) delBtn.style.display = 'none';
+
+  overlay.classList.add('active');
+  overlay.style.display = 'flex';
+
+  const firstInput = document.getElementById('prodCodeDisplay') || document.getElementById('prodName');
+  if (firstInput) {
+    setTimeout(() => firstInput.focus(), 30);
+  }
+};
 function renderStockActionButton(prodId) {
   return `
     <div class="gm-gh-action-wrap">
