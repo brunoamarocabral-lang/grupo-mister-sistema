@@ -3678,7 +3678,80 @@ window.toggleStockProductMenu = function (event, prodId) {
     positionGithubMenu(menu, event.currentTarget);
   }
 };
+const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList');
+  if (!tbody) return;
 
+  if (filtered.length === 0 && matchingOrdersBySearch.length > 0 && clientSearchScope !== 'name' && clientSearchScope !== 'phone') {
+    tbody.innerHTML = matchingOrdersBySearch.map(ord => `
+      <tr>
+        <td><span class="badge-tag badge-warning">PEDIDO #${ord.id}</span></td>
+        <td>
+          <strong>${ord.client || 'CONSUMIDOR BALCÃO'}</strong>
+          <div style="font-size:0.74rem; color:#9ca3af;">${ord.items || '-'} • ${ord.date || ''}</div>
+        </td>
+        <td>-</td>
+        <td>${ord.phone || '-'}</td>
+        <td><strong style="color:#34d399;">${fmtBRL(ord.total)}</strong></td>
+        <td><span class="badge-tag badge-info">${ord.type || 'Venda'}</span></td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn-sm btn-blue" onclick="openViewSaleModal('${ord.id}')">
+            <i class="ph ph-eye"></i> Ver Pedido
+          </button>
+        </td>
+      </tr>
+    `).join('');
+    return;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1.2rem;">Nenhum cliente ou pedido encontrado para o filtro.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+    const clientOrders = getClientSalesHistory(c);
+    const lastOrder = clientOrders[0];
+    const age = calculateAgeFromBirthDate(c.birthDate);
+    const bdayBadge = isBirthdayToday(c.birthDate)
+      ? `<span class="badge-tag badge-warning" style="margin-left:0.35rem;">🎂 Hoje!</span>`
+      : '';
+    const birthLine = c.birthDate
+      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${formatDateSafe(c.birthDate)}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
+      : '';
+    const addrLine = formatFullClientAddress(c);
+    const orderInfoLine = lastOrder
+      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${lastOrder.id}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
+      : '';
+
+    return `
+      <tr>
+        <td><strong>${c.cod}</strong></td>
+        <td>
+          <strong>${c.name}</strong>
+          ${birthLine}
+          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${addrLine}</div>` : ''}
+          ${orderInfoLine}
+        </td>
+        <td style="white-space:nowrap;">${c.cpf || '-'}</td>
+        <td style="white-space:nowrap;">${c.phone || '-'}</td>
+        <td>${c.notes ? `<span style="color:#fbbf24;">${c.notes}</span>` : '<span style="color:#9ca3af;">-</span>'}</td>
+        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${c.category || 'Cliente Final'}</span></td>
+        <td style="white-space:nowrap;">
+          <div class="gm-gh-action-wrap">
+            <button type="button"
+              class="gm-gh-pencil-btn"
+              title="Ações do cliente"
+              aria-label="Ações do cliente"
+              onclick="toggleClientActionMenu(event, '${c.cod}')">
+              <span>Ações</span>
+              <i class="ph ph-caret-down" style="font-size:13px; color:#9ca3af;"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
 function renderStockActionButton(prodId) {
   return `
     <div class="gm-gh-action-wrap">
