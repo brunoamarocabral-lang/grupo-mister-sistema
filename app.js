@@ -1664,15 +1664,24 @@ function renderAccountsTable() {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Nenhum usuário adicional cadastrado no PostgreSQL.</td></tr>';
     return;
   }
+const esc = typeof escapeHtml === 'function'
+    ? escapeHtml
+    : (v) => String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
   tbody.innerHTML = serverUsersList.map(acc => `
     <tr>
-      <td><strong>${acc.username}</strong><br><small style="color:var(--text-muted);">${acc.email || 'Sem e-mail 2FA'}</small></td>
-      <td>${acc.displayName}</td>
+      <td><strong>${esc(acc.username)}</strong><br><small style="color:var(--text-muted);">${esc(acc.email) || 'Sem e-mail 2FA'}</small></td>
+      <td>${esc(acc.displayName)}</td>
       <td>${acc.isAdmin ? '<span class="badge-tag badge-warning">Administrador</span>' : '<span class="badge-tag badge-info">Usuário</span>'}</td>
-      <td>${(acc.permissions || []).filter(p => p !== 'admin_only').map(p => `<span class="badge-tag badge-info">${p.toUpperCase()}</span>`).join(' ')}</td>
+      <td>${(acc.permissions || []).filter(p => p !== 'admin_only').map(p => `<span class="badge-tag badge-info">${esc(String(p).toUpperCase())}</span>`).join(' ')}</td>
       <td style="display:flex; gap:0.35rem;">
-        <button type="button" class="btn-sm btn-blue" onclick="editLoginAccount(${acc.id})">Editar</button>
-        ${String(acc.username || '').toLowerCase() !== 'admin' ? `<button type="button" class="btn-sm btn-danger" onclick="removeLoginAccount(${acc.id})">Excluir</button>` : ''}
+        <button type="button" class="btn-sm btn-blue" onclick="editLoginAccount(${Number(acc.id)})">Editar</button>
+        ${String(acc.username || '').toLowerCase() !== 'admin' ? `<button type="button" class="btn-sm btn-danger" onclick="removeLoginAccount(${Number(acc.id)})">Excluir</button>` : ''}
       </td>
     </tr>
   `).join('');
@@ -1721,7 +1730,9 @@ window.removeLoginAccount = async function (id) {
 function initGlobalKeyboardShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closeAllGithubActionMenus();
+if (typeof window.closeAllGithubActionMenus === 'function') {
+    window.closeAllGithubActionMenus();
+  }
       document.querySelectorAll('.modal-overlay.active').forEach(modal => {
         if (modal.id !== 'loginScreenOverlay') {
           modal.classList.remove('active');
@@ -2283,18 +2294,26 @@ window.updateSaleOrderStatus = function (saleId, newStatus) {
 window.deleteSaleRecord = async function (saleId) {
   if (!confirm(`Deseja realmente apagar a compra/venda #${saleId}?`)) return;
   const restore = confirm('Deseja devolver os itens dessa compra para o estoque?');
-  sales = sales.filter(s => String(s.id) !== String(saleId));
-  finEntries = finEntries.filter(f => String(f.autoSaleId || '') !== String(saleId));
-  persistLocalOnly();
 
   if (authToken) {
     try {
-      await fetch(`${BACKEND_API_URL}/api/sales/${encodeURIComponent(saleId)}?restoreStock=${restore ? 'true' : 'false'}`, {
+      const res = await fetch(`${BACKEND_API_URL}/api/sales/${encodeURIComponent(saleId)}?restoreStock=${restore ? 'true' : 'false'}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });
+      if (!res.ok) {
+        showToast('Não foi possível apagar a venda no servidor.');
+        return;
+      }
       await CloudSyncEngine.pullState(false);
-    } catch (_) {}
+    } catch (_) {
+      showToast('Erro de conexão ao apagar a venda no servidor.');
+      return;
+    }
+  } else {
+    sales = sales.filter(s => String(s.id) !== String(saleId));
+    finEntries = finEntries.filter(f => String(f.autoSaleId || '') !== String(saleId));
+    persistLocalOnly();
   }
 
   renderAll();
@@ -3430,51 +3449,50 @@ function initSalesAndPdv() {
     }, true);
   }
 
-  document.getElementById('btnAddModalProduct')?.addEventListener('click', () => {
-    if (prodSel && !prodSel.value && searchInput?.value) {
-      const normTyped = normalizePdvSearchText(searchInput.value);
-      const list = getPdvAvailableProductsList();
-      const matched =
-        list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
-        list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
-      if (matched) {
-        let opt = Array.from(prodSel.options).find((o) => String(o.value) === String(matched.id));
-        if (!opt) {
-          opt = document.createElement('option');
-          opt.value = matched.id;
-          opt.textContent = matched.name;
-          opt.setAttribute('data-price', String(matched.price || 0));
-          prodSel.appendChild(opt);
-        }
-        prodSel.value = matched.id;
-        if (priceInput && !priceInput.value) {
-          priceInput.value = Number(matched.price || 0);
-        }
+document.getElementById('btnAddModalProduct')?.addEventListener('click', () => {
+  if (prodSel && !prodSel.value && searchInput?.value) {
+    const normTyped = normalizePdvSearchText(searchInput.value);
+    const list = getPdvAvailableProductsList();
+    const matched =
+      list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
+      list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
+    if (matched) {
+      let opt = Array.from(prodSel.options).find((o) => String(o.value) === String(matched.id));
+      if (!opt) {
+        opt = document.createElement('option');
+        opt.value = matched.id;
+        opt.textContent = matched.name;
+        opt.setAttribute('data-price', String(matched.price || 0));
+        prodSel.appendChild(opt);
+      }
+      prodSel.value = matched.id;
+      if (priceInput && !priceInput.value) {
+        priceInput.value = Number(matched.price || 0);
       }
     }
+  }
 
-    const prod = products.find((p) => String(p.id) === String(prodSel?.value || ''));
-    const qty = parseInt(document.getElementById('modalProductQty').value, 10) || 1;
-    if (!prod || qty > prod.qty) return showToast('Estoque insuficiente!');
-    const unitPrice = parseFloat(document.getElementById('modalProductDisplayPrice').value) || prod.price;
-    const discount = parseFloat(document.getElementById('modalProductDiscount').value) || 0;
-    modalCart.push({
-      prodId: prod.id,
-      name: prod.name,
-      qty,
-      unitPrice,
-      total: Math.max(0, unitPrice * qty - discount)
-    });
-    renderModalCart();
-
-    if (searchInput) searchInput.value = '';
-    if (prodSel) prodSel.value = '';
-    if (priceInput) priceInput.value = '';
-    if (qtyInput) qtyInput.value = '1';
-    if (discountInput) discountInput.value = '0';
-    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+  const prod = products.find((p) => String(p.id) === String(prodSel?.value || ''));
+  const qty = parseInt(document.getElementById('modalProductQty').value, 10) || 1;
+  if (!prod || qty > prod.qty) return showToast('Estoque insuficiente!');
+  const unitPrice = parseFloat(document.getElementById('modalProductDisplayPrice').value) || prod.price;
+  const discount = parseFloat(document.getElementById('modalProductDiscount').value) || 0;
+  modalCart.push({
+    prodId: prod.id,
+    name: prod.name,
+    qty,
+    unitPrice,
+    total: Math.max(0, unitPrice * qty - discount)
   });
+renderModalCart();
 
+  if (searchInput) searchInput.value = '';
+  if (prodSel) prodSel.value = '';
+  if (priceInput) priceInput.value = '';
+  if (qtyInput) qtyInput.value = '1';
+  if (discountInput) discountInput.value = '0';
+  if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+});
   document.getElementById('btnModalConfirmSale')?.addEventListener('click', () => {
     if (modalCart.length === 0) return showToast('Carrinho vazio!');
     const canal = syncChannelToNotes();
@@ -4146,10 +4164,11 @@ window.updateDraftSaleItem = function (idx, field, val) {
     editingSaleItemsDraft[idx].name = val;
   }
   const hasAnyPrice = editingSaleItemsDraft.some(x => (parseFloat(x.price) || 0) > 0);
-  recalculateSaleTotalFromDraft(hasAnyPrice);
-  renderEditingSaleItemsRows(hasAnyPrice);
+  recalculatesaleTotalFromDraft(hasAnyPrice);
+  if (field !== 'name') {
+    renderEditingSaleItemsRows(hasAnyPrice);
+  }
 };
-
 window.removeDraftSaleItem = function (idx) {
   editingSaleItemsDraft.splice(idx, 1);
   renderEditingSaleItemsRows(true);
@@ -5009,6 +5028,7 @@ function initClientsModule() {
 function initClientsModule() {
   ensureClientSearchCustomBar();
   ensureClientFormAndViewModals();
+  if (!state.clients) state.clients = [];
 
   const legacyOverlay = document.getElementById('clientModalOverlay');
   const openBtn = document.getElementById('btnOpenClientModal');
@@ -7574,11 +7594,14 @@ document.addEventListener('click', function (e) {
     if (typeof switchFinanceSubtab === 'function') switchFinanceSubtab(tab);
   }
 
-  if (!e.target.closest('.gm-gh-action-wrap') && !e.target.closest('.gm-gh-dropdown')) {
+ if (!e.target.closest('.gm-gh-action-wrap') && !e.target.closest('.gm-gh-dropdown')) {
     window.closeAllGithubActionMenus();
   }
 });
-}
+
+// ============================================================================
+// MELHORIA: ATALHOS DE TECLADO + FALLBACK AUTOMÁTICO DE LOGO (GRUPO MISTER)
+// ============================================================================
 // ============================================================================
 // MELHORIA: ATALHOS DE TECLADO + FALLBACK AUTOMÁTICO DE LOGO (GRUPO MISTER)
 // ============================================================================
