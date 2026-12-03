@@ -3629,9 +3629,15 @@ function initSalesAndPdv() {
   document.getElementById('quickStockCondition')?.addEventListener('change', renderQuickStock);
 }
 
+window.closeAllGithubActionMenus = function () {
+  document.querySelectorAll('.gm-gh-dropdown.open').forEach((menu) => {
+    menu.classList.remove('open');
+  });
+};
+
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.gm-gh-action-wrap') && !e.target.closest('.gm-gh-dropdown')) {
-    closeAllGithubActionMenus();
+    window.closeAllGithubActionMenus();
   }
 });
 
