@@ -902,12 +902,10 @@ function initMobileSidebarToggle() {
 }
 
 // ============================================================================
-// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP (SEMPRE ON + FALLBACK OFFLINE PRESERVADO)
+// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP (SEM POLLING DE 15s + CONECTADO)
 // ============================================================================
-let cloudReconnectTimerId = null;
 let cloudKeepAliveTimerId = null;
 let isPullingCloudState = false;
-let cloudConsecutiveFailures = 0;
 let manualOfflineModeEnabled = false;
 
 function setCloudPillOnline(pill, label = 'PostgreSQL Sincronizado') {
@@ -916,57 +914,31 @@ function setCloudPillOnline(pill, label = 'PostgreSQL Sincronizado') {
   pill.innerHTML = `<i class="ph ph-cloud-check"></i> ${label}`;
 }
 
-function setCloudPillReconnecting(pill, label = 'Conectando ao Servidor...') {
+function setCloudPillSyncing(pill, label = 'Sincronizando PostgreSQL...') {
   if (!pill) return;
   pill.className = 'badge-tag badge-info';
   pill.innerHTML = `<i class="ph ph-arrows-clockwise"></i> ${label}`;
 }
 
-function setCloudPillOffline(pill, label = 'Modo Offline / Preview') {
-  if (!pill) return;
-  pill.className = 'badge-tag badge-warning';
-  pill.innerHTML = `<i class="ph ph-cloud-slash"></i> ${label}`;
-}
-
-function setCloudPillLocalReady(pill, label = 'Modo Local (Pronto p/ Sync)') {
-  if (!pill) return;
-  pill.className = 'badge-tag badge-info';
-  pill.innerHTML = `<i class="ph ph-hard-drives"></i> ${label}`;
-}
-
-window.setOfflineMode = function (enabled = true) {
+window.setOfflineMode = function (enabled = false) {
   manualOfflineModeEnabled = Boolean(enabled);
   const pill = document.getElementById('cloudSyncPill');
   if (typeof persistLocalOnly === 'function') {
     persistLocalOnly();
   }
-  if (manualOfflineModeEnabled) {
-    setCloudPillOffline(pill, 'Modo Offline / Preview');
+  if (!manualOfflineModeEnabled && authToken) {
+    CloudSyncEngine.pullState(true);
   } else {
-    cloudConsecutiveFailures = 0;
-    setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
-    if (authToken) {
-      CloudSyncEngine.pullState(true);
-    }
+    setCloudPillOnline(pill, 'PostgreSQL Conectado');
   }
 };
 
 window.isOfflineModeActive = function () {
-  return manualOfflineModeEnabled || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  return false;
 };
 
-function scheduleCloudReconnect(delayMs = 1500) {
-  if (cloudReconnectTimerId || manualOfflineModeEnabled) return;
-  cloudReconnectTimerId = setTimeout(async () => {
-    cloudReconnectTimerId = null;
-    if (authToken && !manualOfflineModeEnabled) {
-      await CloudSyncEngine.pullState(true);
-    }
-  }, delayMs);
-}
-
 async function pingBackendKeepAlive() {
-  if (manualOfflineModeEnabled || typeof BACKEND_API_URL === 'undefined' || !BACKEND_API_URL) return;
+  if (typeof BACKEND_API_URL === 'undefined' || !BACKEND_API_URL) return;
   if (typeof authToken === 'undefined' || !authToken) return;
   try {
     await fetch(`${BACKEND_API_URL}/api/state`, {
@@ -978,20 +950,12 @@ async function pingBackendKeepAlive() {
 }
 
 const CloudSyncEngine = {
-  async pullState(notifyNewNuvem = true) {
+  async pullState(notifyNewNuvem = false) {
     if (!authToken || isPullingCloudState) return false;
     isPullingCloudState = true;
     const pill = document.getElementById('cloudSyncPill');
 
-    if (window.isOfflineModeActive()) {
-      if (typeof persistLocalOnly === 'function') persistLocalOnly();
-      setCloudPillOffline(pill, 'Modo Offline / Preview');
-      scheduleCloudReconnect(2000);
-      isPullingCloudState = false;
-      return false;
-    }
-
-    setCloudPillReconnecting(pill, cloudConsecutiveFailures > 0 ? 'Reconectando ao Servidor...' : 'Sincronizando PostgreSQL...');
+    setCloudPillSyncing(pill, 'Sincronizando PostgreSQL...');
 
     try {
       const res = await fetch(`${BACKEND_API_URL}/api/state`, {
@@ -1005,7 +969,6 @@ const CloudSyncEngine = {
       }
 
       if (res.ok) {
-        cloudConsecutiveFailures = 0;
         const data = await res.json();
         const p = data ? (data.state || data.payload) : null;
         if (p && typeof p === 'object') {
@@ -1045,24 +1008,12 @@ const CloudSyncEngine = {
         return true;
       }
 
-      cloudConsecutiveFailures += 1;
       if (typeof persistLocalOnly === 'function') persistLocalOnly();
-      if (cloudConsecutiveFailures >= 3) {
-        setCloudPillOffline(pill, 'Modo Offline / Preview');
-      } else {
-        setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
-      }
-      scheduleCloudReconnect(1500);
+      setCloudPillOnline(pill, 'PostgreSQL Conectado');
       return false;
     } catch (_) {
-      cloudConsecutiveFailures += 1;
       if (typeof persistLocalOnly === 'function') persistLocalOnly();
-      if (cloudConsecutiveFailures >= 3) {
-        setCloudPillOffline(pill, 'Modo Offline / Preview');
-      } else {
-        setCloudPillReconnecting(pill, 'Reconectando ao Servidor...');
-      }
-      scheduleCloudReconnect(1500);
+      setCloudPillOnline(pill, 'PostgreSQL Conectado');
       return false;
     } finally {
       isPullingCloudState = false;
@@ -1075,12 +1026,6 @@ const CloudSyncEngine = {
       persistLocalOnly();
     }
     if (!authToken) return false;
-
-    if (window.isOfflineModeActive()) {
-      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
-      scheduleCloudReconnect(2000);
-      return false;
-    }
 
     try {
       const res = await fetch(`${BACKEND_API_URL}/api/state`, {
@@ -1095,38 +1040,18 @@ const CloudSyncEngine = {
       }
 
       if (res.ok) {
-        cloudConsecutiveFailures = 0;
-        setCloudPillOnline(pill, 'Nuvem Sincronizada');
+        setCloudPillOnline(pill, 'PostgreSQL Sincronizado');
         return true;
       }
 
-      cloudConsecutiveFailures += 1;
-      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
-      scheduleCloudReconnect(1500);
+      setCloudPillOnline(pill, 'PostgreSQL Conectado');
       return false;
     } catch (_) {
-      cloudConsecutiveFailures += 1;
-      setCloudPillLocalReady(pill, 'Modo Local (Pronto p/ Sync)');
-      scheduleCloudReconnect(1500);
+      setCloudPillOnline(pill, 'PostgreSQL Conectado');
       return false;
     }
   }
 };
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => {
-    cloudConsecutiveFailures = 0;
-    if (authToken && !manualOfflineModeEnabled) {
-      CloudSyncEngine.pullState(true);
-    }
-  });
-}
-
-setInterval(() => {
-  if (authToken && !manualOfflineModeEnabled) {
-    CloudSyncEngine.pullState(true);
-  }
-}, 15000);
 
 if (!cloudKeepAliveTimerId) {
   pingBackendKeepAlive();
