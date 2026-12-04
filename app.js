@@ -3683,6 +3683,11 @@ if (!wasOpen) {
 *(E o trecho `const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList'); if (!tbody) return;` deve ficar **dentro** da função `renderClients()`, e nunca solto após um `};` que já encerrou uma função[cite: 11, 12].)*
 
 Faça o **commit** no GitHub, aguarde o *deploy* no `mrsistema.com.br` e recarregue com `Ctrl + F5` (ou `Cmd + Shift + R`). Assim que o `SyntaxError` desaparecer da consola, diga-me como ficou o carregamento do `app.js` e a visualização dos dados.
+```[cite: 11, 12]
+
+*(E o trecho `const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList'); if (!tbody) return;` deve ficar **dentro** da função `renderClients()`, e nunca solto após um `};` que já encerrou uma função[cite: 11, 12].)*
+
+Faça o **commit** no GitHub, aguarde o *deploy* no `mrsistema.com.br` e recarregue com `Ctrl + F5` (ou `Cmd + Shift + R`). Assim que o `SyntaxError` desaparecer da consola, diga-me como ficou o carregamento do `app.js` e a visualização dos dados.
     positionGithubMenu(menu, event.currentTarget);
   }
 };
