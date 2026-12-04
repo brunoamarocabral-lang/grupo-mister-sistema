@@ -5144,6 +5144,17 @@ function renderClients() {
   ensureClientSearchCustomBar();
   ensureClientFormAndViewModals();
 
+  const safeEsc = (v) => {
+    if (typeof escapeHtml === 'function') return escapeHtml(v);
+    if (typeof esc === 'function') return esc(v);
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
   const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
   const term = rawTerm.toLowerCase();
   const termDigits = normalizeDigits(rawTerm);
@@ -5186,22 +5197,22 @@ function renderClients() {
     return byName || byPhone || byOrder;
   });
 
-  const tbody = document.getElementById('tableClientsList');
+  const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList');
   if (!tbody) return;
 
   if (filtered.length === 0 && matchingOrdersBySearch.length > 0 && clientSearchScope !== 'name' && clientSearchScope !== 'phone') {
     tbody.innerHTML = matchingOrdersBySearch.map(ord => `
       <tr>
-        <td><span class="badge-tag badge-warning">PEDIDO #${ord.id}</span></td>
+        <td><span class="badge-tag badge-warning">PEDIDO #${safeEsc(ord.id)}</span></td>
         <td>
-          <strong>${ord.client || 'CONSUMIDOR BALCÃO'}</strong>
-          <div style="font-size:0.74rem; color:#9ca3af;">${ord.items || '-'} • ${ord.date || ''}</div>
+          <strong>${safeEsc(ord.client || 'CONSUMIDOR BALCÃO')}</strong>
+          <div style="font-size:0.74rem; color:#9ca3af;">${safeEsc(ord.items || '-')} • ${safeEsc(ord.date || '')}</div>
         </td>
-        <td>${ord.phone || '-'}</td>
-        <td><span class="badge-tag badge-info">${ord.type || 'Venda'}</span></td>
+        <td>${safeEsc(ord.phone || '-')}</td>
+        <td><span class="badge-tag badge-info">${safeEsc(ord.type || 'Venda')}</span></td>
         <td><strong style="color:#34d399;">${fmtBRL(ord.total)}</strong></td>
         <td style="white-space:nowrap;">
-          <button type="button" class="btn-sm btn-blue" onclick="openViewSaleModal('${ord.id}')">
+          <button type="button" class="btn-sm btn-blue" onclick="openViewSaleModal('${safeEsc(ord.id)}')">
             <i class="ph ph-eye"></i> Ver Pedido
           </button>
         </td>
@@ -5223,25 +5234,25 @@ function renderClients() {
       ? `<span class="badge-tag badge-warning" style="margin-left:0.35rem;">🎂 Hoje!</span>`
       : '';
     const birthLine = c.birthDate
-      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${formatDateSafe(c.birthDate)}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
+      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${safeEsc(formatDateSafe(c.birthDate))}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
       : '';
     const addrLine = formatFullClientAddress(c);
     const orderInfoLine = lastOrder
-      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${lastOrder.id}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
+      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${safeEsc(lastOrder.id)}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
       : '';
 
     return `
       <tr>
-        <td><strong>${c.cod}</strong></td>
+        <td><strong>${safeEsc(c.cod)}</strong></td>
         <td>
-          <strong>${c.name}</strong>
+          <strong>${safeEsc(c.name)}</strong>
           ${birthLine}
-          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${addrLine}</div>` : ''}
+          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${safeEsc(addrLine)}</div>` : ''}
           ${orderInfoLine}
-          ${c.notes ? `<div style="font-size:0.72rem; color:#fbbf24; margin-top:2px;">${c.notes}</div>` : ''}
+          ${c.notes ? `<div style="font-size:0.72rem; color:#fbbf24; margin-top:2px;">${safeEsc(c.notes)}</div>` : ''}
         </td>
-        <td style="white-space:nowrap;">${c.phone || '-'}</td>
-        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${c.category}</span></td>
+        <td style="white-space:nowrap;">${safeEsc(c.phone || '-')}</td>
+        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${safeEsc(c.category)}</span></td>
         <td><strong style="color:#34d399;">${clientOrders.length} pedido(s)</strong></td>
         <td style="white-space:nowrap;">
           <div class="gm-gh-action-wrap">
@@ -5249,7 +5260,7 @@ function renderClients() {
               class="gm-gh-pencil-btn"
               title="Ações do cliente"
               aria-label="Ações do cliente"
-              onclick="toggleClientActionMenu(event, '${c.cod}')">
+              onclick="toggleClientActionMenu(event, '${safeEsc(c.cod)}')">
               <span>Ações</span>
               <i class="ph ph-caret-down" style="font-size:13px; color:#9ca3af;"></i>
             </button>
