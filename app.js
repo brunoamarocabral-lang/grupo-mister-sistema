@@ -3674,23 +3674,22 @@ window.toggleStockProductMenu = function (event, prodId) {
     document.body.appendChild(menu);
   }
 
-if (!wasOpen) {
+  if (!wasOpen) {
     positionGithubMenu(menu, event.currentTarget);
   }
 };
-if (!wasOpen) {
-    positionGithubMenu(menu, event.currentTarget);
-  }
-};
-```[cite: 12]
 
-### Depois de apagar
-
-* Clica em **Commit changes...** no canto superior direito do GitHub.
-* Aguarda a publicação do ficheiro e, na aba do `mrsistema.com.br`, faz `Ctrl + Shift + R` (ou `Ctrl + F5`).
-
-Apaga esse intervalo de **3681 a 3716** e diz-me se a consola limpa o erro de sintaxe para o sistema abrir normalmente[cite: 12].
-  }
+function renderClientsFilteredTail(filtered, matchingOrdersBySearch, clientSearchScope, tbody) {
+  const safeEsc = (v) => {
+    if (typeof escapeHtml === 'function') return escapeHtml(v);
+    if (typeof esc === 'function') return esc(v);
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
 
   if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1.2rem;">Nenhum cliente ou pedido encontrado para o filtro.</td></tr>`;
@@ -3705,33 +3704,33 @@ Apaga esse intervalo de **3681 a 3716** e diz-me se a consola limpa o erro de si
       ? `<span class="badge-tag badge-warning" style="margin-left:0.35rem;">🎂 Hoje!</span>`
       : '';
     const birthLine = c.birthDate
-      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${formatDateSafe(c.birthDate)}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
+      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${safeEsc(formatDateSafe(c.birthDate))}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
       : '';
     const addrLine = formatFullClientAddress(c);
     const orderInfoLine = lastOrder
-      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${lastOrder.id}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
+      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${safeEsc(lastOrder.id)}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
       : '';
 
     return `
       <tr>
-        <td><strong>${c.cod}</strong></td>
+        <td><strong>${safeEsc(c.cod)}</strong></td>
         <td>
-          <strong>${c.name}</strong>
+          <strong>${safeEsc(c.name)}</strong>
           ${birthLine}
-          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${addrLine}</div>` : ''}
+          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${safeEsc(addrLine)}</div>` : ''}
           ${orderInfoLine}
         </td>
-        <td style="white-space:nowrap;">${c.cpf || '-'}</td>
-        <td style="white-space:nowrap;">${c.phone || '-'}</td>
-        <td>${c.notes ? `<span style="color:#fbbf24;">${c.notes}</span>` : '<span style="color:#9ca3af;">-</span>'}</td>
-        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${c.category || 'Cliente Final'}</span></td>
+        <td style="white-space:nowrap;">${safeEsc(c.cpf || '-')}</td>
+        <td style="white-space:nowrap;">${safeEsc(c.phone || '-')}</td>
+        <td>${c.notes ? `<span style="color:#fbbf24;">${safeEsc(c.notes)}</span>` : '<span style="color:#9ca3af;">-</span>'}</td>
+        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${safeEsc(c.category || 'Cliente Final')}</span></td>
         <td style="white-space:nowrap;">
           <div class="gm-gh-action-wrap">
             <button type="button"
               class="gm-gh-pencil-btn"
               title="Ações do cliente"
               aria-label="Ações do cliente"
-              onclick="toggleClientActionMenu(event, '${c.cod}')">
+              onclick="toggleClientActionMenu(event, '${safeEsc(c.cod)}')">
               <span>Ações</span>
               <i class="ph ph-caret-down" style="font-size:13px; color:#9ca3af;"></i>
             </button>
@@ -3741,6 +3740,7 @@ Apaga esse intervalo de **3681 a 3716** e diz-me se a consola limpa o erro de si
     `;
   }).join('');
 }
+
 window.openNewProductModal = function () {
   const overlay = document.getElementById('productModalOverlay');
   if (!overlay) return;
@@ -3767,6 +3767,7 @@ window.openNewProductModal = function () {
     setTimeout(() => firstInput.focus(), 30);
   }
 };
+
 function renderStockActionButton(prodId) {
   return `
     <div class="gm-gh-action-wrap">
