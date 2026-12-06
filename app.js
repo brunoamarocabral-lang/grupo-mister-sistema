@@ -3678,42 +3678,18 @@ if (!wasOpen) {
     positionGithubMenu(menu, event.currentTarget);
   }
 };
-```[cite: 11, 12]
-
-*(E o trecho `const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList'); if (!tbody) return;` deve ficar **dentro** da função `renderClients()`, e nunca solto após um `};` que já encerrou uma função[cite: 11, 12].)*
-
-Faça o **commit** no GitHub, aguarde o *deploy* no `mrsistema.com.br` e recarregue com `Ctrl + F5` (ou `Cmd + Shift + R`). Assim que o `SyntaxError` desaparecer da consola, diga-me como ficou o carregamento do `app.js` e a visualização dos dados.
-```[cite: 11, 12]
-
-*(E o trecho `const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList'); if (!tbody) return;` deve ficar **dentro** da função `renderClients()`, e nunca solto após um `};` que já encerrou uma função[cite: 11, 12].)*
-
-Faça o **commit** no GitHub, aguarde o *deploy* no `mrsistema.com.br` e recarregue com `Ctrl + F5` (ou `Cmd + Shift + R`). Assim que o `SyntaxError` desaparecer da consola, diga-me como ficou o carregamento do `app.js` e a visualização dos dados.
+if (!wasOpen) {
     positionGithubMenu(menu, event.currentTarget);
   }
 };
-const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList');
-  if (!tbody) return;
+```[cite: 12]
 
-  if (filtered.length === 0 && matchingOrdersBySearch.length > 0 && clientSearchScope !== 'name' && clientSearchScope !== 'phone') {
-    tbody.innerHTML = matchingOrdersBySearch.map(ord => `
-      <tr>
-        <td><span class="badge-tag badge-warning">PEDIDO #${ord.id}</span></td>
-        <td>
-          <strong>${ord.client || 'CONSUMIDOR BALCÃO'}</strong>
-          <div style="font-size:0.74rem; color:#9ca3af;">${ord.items || '-'} • ${ord.date || ''}</div>
-        </td>
-        <td>-</td>
-        <td>${ord.phone || '-'}</td>
-        <td><strong style="color:#34d399;">${fmtBRL(ord.total)}</strong></td>
-        <td><span class="badge-tag badge-info">${ord.type || 'Venda'}</span></td>
-        <td style="white-space:nowrap;">
-          <button type="button" class="btn-sm btn-blue" onclick="openViewSaleModal('${ord.id}')">
-            <i class="ph ph-eye"></i> Ver Pedido
-          </button>
-        </td>
-      </tr>
-    `).join('');
-    return;
+### Depois de apagar
+
+* Clica em **Commit changes...** no canto superior direito do GitHub.
+* Aguarda a publicação do ficheiro e, na aba do `mrsistema.com.br`, faz `Ctrl + Shift + R` (ou `Ctrl + F5`).
+
+Apaga esse intervalo de **3681 a 3716** e diz-me se a consola limpa o erro de sintaxe para o sistema abrir normalmente[cite: 12].
   }
 
   if (filtered.length === 0) {
