@@ -6130,3 +6130,185 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     }
   }, true);
 })();
+// ============================================================================
+// BUSCA RÁPIDA DE CLIENTE NO MODAL DE VENDA ("NOVA VENDA PDV")
+// ============================================================================
+(function initSaleClientSearchablePicker() {
+  if (window.__gmSaleClientPickerBound) return;
+  window.__gmSaleClientPickerBound = true;
+
+  function findSaleClientSelect() {
+    const modal = document.querySelector('.modal-overlay.active, #saleModalOverlay, #newSaleModal, #modalSale');
+    const candidates = modal
+      ? Array.from(modal.querySelectorAll('select'))
+      : Array.from(document.querySelectorAll('select'));
+
+    return candidates.find(sel => {
+      const opts = Array.from(sel.options || []);
+      const hasBalcao = opts.some(o => (o.textContent || '').toLowerCase().includes('consumidor balcão') || (o.textContent || '').toLowerCase().includes('avulso'));
+      const hasManyClients = opts.length >= 4;
+      const idOrName = `${sel.id || ''} ${sel.name || ''}`.toLowerCase();
+      return (hasBalcao && hasManyClients) || idOrName.includes('client') || idOrName.includes('cliente');
+    }) || null;
+  }
+
+  function ensureClientSearchBox(selectEl) {
+    if (!selectEl) return null;
+    const parent = selectEl.parentElement;
+    if (!parent) return null;
+
+    let wrapper = document.getElementById('gmSaleClientSearchWrapper');
+    if (!wrapper) {
+      wrapper = document.createElement('div');
+      wrapper.id = 'gmSaleClientSearchWrapper';
+      wrapper.style.position = 'relative';
+      wrapper.style.marginTop = '0.4rem';
+
+      wrapper.innerHTML = `
+        <div style="display:flex; gap:0.35rem; align-items:center;">
+          <input
+            type="text"
+            id="gmSaleClientSearchInput"
+            placeholder="Digite nome, telefone ou código do cliente..."
+            autocomplete="off"
+            style="flex:1; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid #374151; background:#111827; color:#f9fafb; font-size:0.84rem;"
+          />
+          <button
+            type="button"
+            id="gmSaleClientBalcaoBtn"
+            class="btn-sm"
+            title="Selecionar Consumidor Balcão / Avulso"
+            style="white-space:nowrap; padding:0.42rem 0.6rem;"
+          >Balcão</button>
+        </div>
+        <div
+          id="gmSaleClientSearchDropdown"
+          style="display:none; position:absolute; left:0; right:0; top:100%; z-index:9999; max-height:210px; overflow-y:auto; background:#0f172a; border:1px solid #3b82f6; border-radius:8px; margin-top:4px; box-shadow:0 12px 24px rgba(0,0,0,0.65);"
+        ></div>
+      `;
+
+      selectEl.insertAdjacentElement('afterend', wrapper);
+    } else if (wrapper.previousElementSibling !== selectEl) {
+      selectEl.insertAdjacentElement('afterend', wrapper);
+    }
+
+    return wrapper;
+  }
+
+  function renderClientDropdown(selectEl, queryText) {
+    const dropdown = document.getElementById('gmSaleClientSearchDropdown');
+    if (!dropdown || !selectEl) return;
+
+    const term = String(queryText || '').toLowerCase().trim();
+    const options = Array.from(selectEl.options || []);
+
+    const matches = options.filter(opt => {
+      const label = String(opt.textContent || '').trim();
+      const val = String(opt.value || '').trim();
+      if (!label) return false;
+      if (!term) return true;
+      return label.toLowerCase().includes(term) || val.toLowerCase().includes(term);
+    }).slice(0, 35);
+
+    if (matches.length === 0) {
+      dropdown.innerHTML = `<div style="padding:0.6rem 0.75rem; color:#9ca3af; font-size:0.82rem;">Nenhum cliente encontrado para "${term.replace(/</g, '&lt;')}"</div>`;
+      dropdown.style.display = 'block';
+      return;
+    }
+
+    dropdown.innerHTML = matches.map(opt => {
+      const safeLabel = String(opt.textContent || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const isSelected = opt.value === selectEl.value;
+      return `
+        <button
+          type="button"
+          data-client-val="${String(opt.value || '').replace(/"/g, '&quot;')}"
+          style="display:block; width:100%; text-align:left; padding:0.5rem 0.75rem; border:0; border-bottom:1px solid rgba(255,255,255,0.06); background:${isSelected ? 'rgba(59,130,246,0.22)' : 'transparent'}; color:#f3f4f6; font-size:0.83rem; cursor:pointer;"
+        >${safeLabel}</button>
+      `;
+    }).join('');
+
+    dropdown.style.display = 'block';
+  }
+
+  function applyClientSelection(selectEl, value) {
+    if (!selectEl) return;
+    selectEl.value = value;
+    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const input = document.getElementById('gmSaleClientSearchInput');
+    const dropdown = document.getElementById('gmSaleClientSearchDropdown');
+    const selectedOpt = Array.from(selectEl.options || []).find(o => o.value === value);
+    if (input && selectedOpt) {
+      input.value = selectedOpt.textContent || '';
+    }
+    if (dropdown) {
+      dropdown.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'gmSaleClientSearchInput') {
+      const selectEl = findSaleClientSelect();
+      renderClientDropdown(selectEl, e.target.value);
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'gmSaleClientSearchInput') {
+      const selectEl = findSaleClientSelect();
+      renderClientDropdown(selectEl, e.target.value);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target && e.target.id === 'gmSaleClientSearchInput' && e.key === 'Enter') {
+      const dropdown = document.getElementById('gmSaleClientSearchDropdown');
+      const firstBtn = dropdown?.querySelector('button[data-client-val]');
+      if (firstBtn && dropdown.style.display !== 'none') {
+        e.preventDefault();
+        const selectEl = findSaleClientSelect();
+        applyClientSelection(selectEl, firstBtn.getAttribute('data-client-val') || '');
+      }
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const optBtn = e.target?.closest?.('#gmSaleClientSearchDropdown button[data-client-val]');
+    if (optBtn) {
+      e.preventDefault();
+      const selectEl = findSaleClientSelect();
+      applyClientSelection(selectEl, optBtn.getAttribute('data-client-val') || '');
+      return;
+    }
+
+    if (e.target?.closest?.('#gmSaleClientBalcaoBtn')) {
+      e.preventDefault();
+      const selectEl = findSaleClientSelect();
+      const balcaoOpt = Array.from(selectEl?.options || []).find(o =>
+        (o.textContent || '').toLowerCase().includes('balcão') || (o.textContent || '').toLowerCase().includes('avulso')
+      );
+      applyClientSelection(selectEl, balcaoOpt ? balcaoOpt.value : '');
+      return;
+    }
+
+    if (!e.target?.closest?.('#gmSaleClientSearchWrapper')) {
+      const dropdown = document.getElementById('gmSaleClientSearchDropdown');
+      if (dropdown) dropdown.style.display = 'none';
+    }
+  });
+
+  const observer = new MutationObserver(() => {
+    const selectEl = findSaleClientSelect();
+    if (selectEl && document.body.contains(selectEl)) {
+      ensureClientSearchBox(selectEl);
+    }
+  });
+
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+})();
