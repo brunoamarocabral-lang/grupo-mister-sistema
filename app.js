@@ -5557,8 +5557,9 @@ window.openFinanceSupplierModal = window.openFinanceSupplierModal || function (s
     showToast('Gestão de fornecedores no módulo financeiro.');
   }
 };
+
 // ============================================================================
-// RENDERIZAÇÃO DA ABA "ESTOQUE & LOTES" (ITENS IMPORTADOS / CADASTRADOS)
+// MÓDULO COMPLETO DE "ESTOQUE & LOTES" (MÉTRICAS, CUSTO, MARGEM, QTD & EDIÇÃO)
 // ============================================================================
 function getStockSafeEsc() {
   if (typeof escapeHtml === 'function') return escapeHtml;
@@ -5571,20 +5572,160 @@ function getStockSafeEsc() {
     .replace(/'/g, '&#39;');
 }
 
-function renderStock() {
-  const esc = getStockSafeEsc();
-  const list = Array.isArray(products) ? products : [];
-
-  const totalUnits = list.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-  const lowStockCount = list.filter(p => (Number(p.qty) || 0) <= 2).length;
+function updateStockTopMetrics(list) {
+  const arr = Array.isArray(list) ? list : [];
+  const totalUnits = arr.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+  const totalCost = arr.reduce((acc, p) => acc + ((Number(p.cost) || 0) * (Number(p.qty) || 0)), 0);
+  const totalSalePotential = arr.reduce((acc, p) => acc + ((Number(p.price) || 0) * (Number(p.qty) || 0)), 0);
+  const lowStockCount = arr.filter(p => (Number(p.qty) || 0) <= 2).length;
 
   const setTxt = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
+
   setTxt('stockMetricTotalUnits', totalUnits);
+  setTxt('stockMetricTotalCost', fmtBRL(totalCost));
+  setTxt('stockMetricSalePotential', fmtBRL(totalSalePotential));
   setTxt('stockMetricLowStock', lowStockCount);
   setTxt('dashTotalStockUnits', `${totalUnits} un.`);
+
+  // Garante atualização mesmo se os cards superiores do #estoque tiverem IDs diferentes
+  const sec = document.getElementById('estoque');
+  if (sec) {
+    const statCards = Array.from(sec.querySelectorAll('.stat-card, .metric-card, .kpi-card'));
+    statCards.forEach(card => {
+      const txt = (card.textContent || '').toLowerCase();
+      const valEl = card.querySelector('strong, h2, h3, .metric-value, .stat-value');
+      if (!valEl) return;
+      if (txt.includes('unidades totais')) valEl.textContent = String(totalUnits);
+      else if (txt.includes('custo em estoque')) valEl.textContent = fmtBRL(totalCost);
+      else if (txt.includes('potencial de venda')) valEl.textContent = fmtBRL(totalSalePotential);
+      else if (txt.includes('estoque baixo')) valEl.textContent = String(lowStockCount);
+    });
+  }
+}
+
+function ensureStockQuickEditModal() {
+  if (document.getElementById('gmStockQuickEditOverlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'gmStockQuickEditOverlay';
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-content gm-view-modal-card">
+      <div class="modal-header">
+        <h3><i class="ph ph-pencil-simple" style="color:#60a5fa;"></i> Editar Item do Estoque <span id="gmStockEditHeaderId" style="color:#fbbf24;"></span></h3>
+        <button type="button" id="btnCloseGmStockEditModal" class="btn-close">&times;</button>
+      </div>
+      <form id="formGmStockQuickEdit" class="modal-body">
+        <input type="hidden" id="gmStockEditId" />
+        <div class="gm-modal-section-card">
+          <div class="gm-modal-section-title"><i class="ph ph-package" style="color:#60a5fa;"></i> Identificação</div>
+          <div class="gm-edit-sale-grid">
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditName">Fragrância / Decant:</label>
+              <input type="text" id="gmStockEditName" required />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditBatch">Batch / Lote / SKU:</label>
+              <input type="text" id="gmStockEditBatch" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditCategory">Categoria:</label>
+              <input type="text" id="gmStockEditCategory" placeholder="Ex: Importado, Decant, Árabe" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditVolume">Volume / Concentração:</label>
+              <input type="text" id="gmStockEditVolume" placeholder="Ex: 250ml, 10ml" />
+            </div>
+          </div>
+        </div>
+
+        <div class="gm-modal-section-card accent-emerald">
+          <div class="gm-modal-section-title"><i class="ph ph-currency-circle-dollar" style="color:#34d399;"></i> Estoque, Custo e Venda</div>
+          <div class="gm-edit-sale-grid">
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditQty">Quantidade (un.):</label>
+              <input type="number" id="gmStockEditQty" min="0" step="1" required />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditCost">Custo Unitário (R$):</label>
+              <input type="number" id="gmStockEditCost" min="0" step="0.01" required />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditPrice">Preço de Venda (R$):</label>
+              <input type="number" id="gmStockEditPrice" min="0" step="0.01" required />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="gmStockEditExpiry">Validade:</label>
+              <input type="date" id="gmStockEditExpiry" />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
+          <button type="button" id="btnCancelGmStockEditModal" class="btn-sm">Cancelar</button>
+          <button type="submit" class="btn-primary"><i class="ph ph-check"></i> Salvar Alterações</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const closeFn = () => overlay.classList.remove('active');
+  document.getElementById('btnCloseGmStockEditModal')?.addEventListener('click', closeFn);
+  document.getElementById('btnCancelGmStockEditModal')?.addEventListener('click', closeFn);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeFn();
+  });
+
+  document.getElementById('formGmStockQuickEdit')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const idVal = document.getElementById('gmStockEditId').value;
+    const prod = products.find(item => String(item.id) === String(idVal));
+    if (!prod) return;
+
+    prod.name = document.getElementById('gmStockEditName').value.trim() || prod.name;
+    prod.imei = document.getElementById('gmStockEditBatch').value.trim();
+    prod.condition = document.getElementById('gmStockEditCategory').value.trim() || prod.condition || 'Importado';
+    prod.battery = document.getElementById('gmStockEditVolume').value.trim();
+    prod.qty = Math.max(0, parseInt(document.getElementById('gmStockEditQty').value, 10) || 0);
+    prod.cost = Math.max(0, parseFloat(document.getElementById('gmStockEditCost').value) || 0);
+    prod.price = Math.max(0, parseFloat(document.getElementById('gmStockEditPrice').value) || 0);
+    prod.expiry = document.getElementById('gmStockEditExpiry').value || '';
+
+    saveAll();
+    renderAll();
+    closeFn();
+    showToast(`Item "${prod.name}" atualizado com sucesso!`);
+  });
+}
+
+window.openEditProductModal = function (prodId) {
+  ensureStockQuickEditModal();
+  const prod = products.find(item => String(item.id) === String(prodId));
+  if (!prod) return;
+
+  document.getElementById('gmStockEditHeaderId').textContent = `(${prod.id})`;
+  document.getElementById('gmStockEditId').value = prod.id;
+  document.getElementById('gmStockEditName').value = prod.name || '';
+  document.getElementById('gmStockEditBatch').value = prod.imei || '';
+  document.getElementById('gmStockEditCategory').value = prod.condition || '';
+  document.getElementById('gmStockEditVolume').value = prod.battery || '';
+  document.getElementById('gmStockEditQty').value = Number(prod.qty || 0);
+  document.getElementById('gmStockEditCost').value = Number(prod.cost || 0);
+  document.getElementById('gmStockEditPrice').value = Number(prod.price || 0);
+  document.getElementById('gmStockEditExpiry').value = /^\d{4}-\d{2}-\d{2}$/.test(String(prod.expiry || '').trim())
+    ? String(prod.expiry).trim()
+    : '';
+
+  document.getElementById('gmStockQuickEditOverlay')?.classList.add('active');
+};
+
+function renderStock() {
+  const esc = getStockSafeEsc();
+  const list = Array.isArray(products) ? products : [];
+  updateStockTopMetrics(list);
 
   const stockSection = document.getElementById('estoque');
   const searchInp = stockSection?.querySelector('input[type="text"], input[type="search"]')
@@ -5631,7 +5772,7 @@ function renderStock() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align:center; color:var(--text-muted); padding:1.2rem;">
+        <td colspan="10" style="text-align:center; color:var(--text-muted); padding:1.2rem;">
           ${list.length === 0
             ? 'Nenhum item no estoque. Importe uma planilha CSV/PDF ou clique em "+ Novo Produto".'
             : 'Nenhum item encontrado para o filtro selecionado.'}
@@ -5646,6 +5787,11 @@ function renderStock() {
 
   tempTable.innerHTML = filtered.slice(0, 250).map(p => {
     const qtyNum = Number(p.qty) || 0;
+    const costNum = Number(p.cost) || 0;
+    const priceNum = Number(p.price) || 0;
+    const marginPct = priceNum > 0 ? (((priceNum - costNum) / priceNum) * 100).toFixed(1) : null;
+    const marginLabel = marginPct !== null && costNum > 0 ? `${marginPct}%` : '-';
+
     const catVol = [p.condition, p.battery].filter(Boolean).join(' • ') || '-';
     const expiryBadge = typeof renderCriticalExpiryBadge === 'function'
       ? renderCriticalExpiryBadge(p.expiry)
@@ -5669,7 +5815,9 @@ function renderStock() {
         <td><code>${esc(p.imei || '-')}</code></td>
         <td>${esc(catVol)}</td>
         <td style="white-space:nowrap;">${formatDateSafe(p.expiry)}${expiryBadge}</td>
-        <td><strong style="color:#34d399;">${fmtBRL(p.price || 0)}</strong></td>
+        <td>${costNum > 0 ? `<span style="color:#fbbf24; font-weight:600;">${fmtBRL(costNum)}</span>` : '-'}</td>
+        <td><strong style="color:#34d399;">${fmtBRL(priceNum)}</strong></td>
+        <td>${marginLabel}</td>
         <td>${qtyBadge}</td>
         <td style="white-space:nowrap;">${actionCell}</td>
       </tr>
