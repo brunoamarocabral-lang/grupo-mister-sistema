@@ -5848,3 +5848,163 @@ function renderStock() {
     }
   });
 })();
+
+// ============================================================================
+// FORNECEDORES DO FINANCEIRO NO CADASTRO DE FRAGRÂNCIA (#productModalOverlay)
+// ============================================================================
+const GM_FIN_SUPPLIERS_KEY = 'gm_perfume_fin_suppliers_v5';
+
+function getFinanceRegisteredSuppliers() {
+  let saved = [];
+  try {
+    const raw = localStorage.getItem(GM_FIN_SUPPLIERS_KEY);
+    saved = raw ? JSON.parse(raw) : [];
+  } catch (_) {
+    saved = [];
+  }
+  if (!Array.isArray(saved)) saved = [];
+
+  const fromEntries = Array.isArray(finEntries)
+    ? finEntries
+        .filter(f => f && (f.category === 'Fornecedores' || String(f.id || '').startsWith('SUP-')))
+        .map(f => String(f.supplier || '').trim())
+        .filter(Boolean)
+    : [];
+
+  const uniqueNames = Array.from(
+    new Set([...saved.map(s => String(s || '').trim()).filter(Boolean), ...fromEntries])
+  );
+
+  try {
+    localStorage.setItem(GM_FIN_SUPPLIERS_KEY, JSON.stringify(uniqueNames));
+  } catch (_) {}
+
+  return uniqueNames;
+}
+
+function registerFinanceSupplierName(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return;
+  const current = getFinanceRegisteredSuppliers();
+  if (!current.some(item => item.toLowerCase() === clean.toLowerCase())) {
+    current.push(clean);
+    try {
+      localStorage.setItem(GM_FIN_SUPPLIERS_KEY, JSON.stringify(current));
+    } catch (_) {}
+  }
+  populateProductSupplierSelect();
+}
+
+// Intercepta o envio do modal financeiro de fornecedor para registrar o fornecedor na lista oficial
+(function hookFinanceSupplierRegistration() {
+  if (window.__gmSupplierHookBound) return;
+  window.__gmSupplierHookBound = true;
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.id !== 'formGmFinanceAction') return;
+    const mode = document.getElementById('gmFinModalMode')?.value || '';
+    const supVal = (document.getElementById('gmFinSupplierInput')?.value || '').trim();
+    if (mode === 'supplier' && supVal) {
+      registerFinanceSupplierName(supVal);
+    }
+  }, true);
+})();
+
+function populateProductSupplierSelect(selectedSupplier = '') {
+  const sel = document.getElementById('prodSupplierSelect');
+  if (!sel) return;
+
+  const suppliers = getFinanceRegisteredSuppliers();
+  const safeEscFn = getStockSafeEsc();
+
+  if (suppliers.length === 0) {
+    sel.innerHTML = `<option value="">Nenhum fornecedor cadastrado no Financeiro</option>`;
+    sel.value = '';
+    return;
+  }
+
+  sel.innerHTML =
+    `<option value="">Selecione um fornecedor do Financeiro...</option>` +
+    suppliers
+      .map(name => `<option value="${safeEscFn(name)}">${safeEscFn(name)}</option>`)
+      .join('');
+
+  if (selectedSupplier && suppliers.includes(selectedSupplier)) {
+    sel.value = selectedSupplier;
+  } else {
+    sel.value = '';
+  }
+}
+
+function ensureProductSupplierFieldInModal() {
+  const form = document.getElementById('formNewProduct');
+  if (!form || document.getElementById('prodSupplierSelect')) return;
+
+  const group = document.createElement('div');
+  group.className = 'form-group';
+  group.id = 'gmProdSupplierGroup';
+  group.innerHTML = `
+    <label for="prodSupplierSelect">Fornecedor (Financeiro):</label>
+    <select id="prodSupplierSelect" name="prodSupplierSelect"></select>
+    <small style="color:#9ca3af; font-size:0.72rem; display:block; margin-top:3px;">
+      Apenas fornecedores cadastrados na aba Financeiro.
+    </small>
+  `;
+
+  const targetAnchor = document.getElementById('prodName')?.closest('.form-group')
+    || form.querySelector('.form-group');
+
+  if (targetAnchor) {
+    targetAnchor.insertAdjacentElement('afterend', group);
+  } else {
+    form.prepend(group);
+  }
+
+  populateProductSupplierSelect();
+}
+
+// Garante que ao abrir o modal de novo produto, o select esteja atualizado com o Financeiro
+const _origOpenNewProductModal = typeof window.openNewProductModal === 'function'
+  ? window.openNewProductModal
+  : null;
+
+window.openNewProductModal = function () {
+  if (typeof _origOpenNewProductModal === 'function') {
+    _origOpenNewProductModal();
+  }
+  ensureProductSupplierFieldInModal();
+  populateProductSupplierSelect();
+};
+
+// Vincula o fornecedor escolhido ao produto criado no formulário #formNewProduct
+(function hookNewProductSupplierSave() {
+  if (window.__gmNewProductSupplierSaveBound) return;
+  window.__gmNewProductSupplierSaveBound = true;
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form || form.id !== 'formNewProduct') return;
+
+    const chosenSupplier = (document.getElementById('prodSupplierSelect')?.value || '').trim();
+    const nameInputVal = (document.getElementById('prodName')?.value || '').trim();
+
+    setTimeout(() => {
+      if (!Array.isArray(products) || products.length === 0) return;
+      const targetProd = nameInputVal
+        ? products.find(p => String(p.name || '').trim().toLowerCase() === nameInputVal.toLowerCase()) || products[0]
+        : products[0];
+
+      if (targetProd) {
+        targetProd.supplier = chosenSupplier;
+        saveAll();
+        renderAll();
+      }
+    }, 20);
+  }, true);
+})();
+
+(function initSupplierFieldOnReady() {
+  ensureProductSupplierFieldInModal();
+  populateProductSupplierSelect();
+})();
