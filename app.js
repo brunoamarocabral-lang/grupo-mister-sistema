@@ -3554,10 +3554,282 @@ function initSalesAndPdv() {
   document.getElementById('quickStockCondition')?.addEventListener('change', renderQuickStock);
 }
 
-window.closeAllGithubActionMenus = function () {
-  document.querySelectorAll('.gm-gh-dropdown.open').forEach((menu) => {
-    menu.classList.remove('open');
+// ============================================================================
+// MÓDULO FINANCEIRO, CONTROLE, FORNECEDORES & LIMPEZA DE SESSÃO (LGPD)
+// ============================================================================
+function getFinanceSafeEsc() {
+  if (typeof escapeHtml === 'function') return escapeHtml;
+  if (typeof esc === 'function') return esc;
+  return (v) => String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function syncSalesToFinanceEntries() {
+  if (!Array.isArray(finEntries)) finEntries = [];
+  if (!Array.isArray(sales)) return;
+
+  sales.forEach(s => {
+    if (!s || !s.id) return;
+    const autoId = `AUTO_SALE_${s.id}`;
+    const existing = finEntries.find(f => f.id === autoId || String(f.autoSaleId || '') === String(s.id));
+    const totalNum = Number(s.total || 0);
+    const channel = s.type === 'Online / Nuvemshop' ? 'Online / Nuvemshop' : 'Venda Presencial';
+
+    if (existing) {
+      existing.amount = totalNum;
+      existing.description = `Venda #${s.id} - ${s.client || 'CONSUMIDOR BALCÃO'}`;
+      existing.channel = channel;
+      existing.seller = s.seller || existing.seller || 'ADMIN';
+      existing.date = s.date || existing.date;
+    } else {
+      finEntries.push({
+        id: autoId,
+        autoSaleId: String(s.id),
+        type: 'Receita',
+        status: 'Pago',
+        category: 'Vendas',
+        channel,
+        supplier: '',
+        seller: s.seller || 'ADMIN',
+        description: `Venda #${s.id} - ${s.client || 'CONSUMIDOR BALCÃO'}`,
+        amount: totalNum,
+        date: s.date || getNowBrDateTime(),
+        isAutoSale: true
+      });
+    }
   });
+}
+
+function ensureFinanceModalOverlay() {
+  if (document.getElementById('gmFinanceActionModalOverlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'gmFinanceActionModalOverlay';
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-content gm-view-modal-card">
+      <div class="modal-header">
+        <h3><i class="ph ph-wallet" style="color:#34d399;"></i> <span id="gmFinModalTitle">Lançamento Financeiro</span></h3>
+        <button type="button" id="btnCloseGmFinModal" class="btn-close">&times;</button>
+      </div>
+      <form id="formGmFinanceAction" class="modal-body">
+        <input type="hidden" id="gmFinModalMode" value="control" />
+        <div class="gm-edit-sale-grid">
+          <div class="form-group" style="margin:0;">
+            <label for="gmFinTypeInput">Tipo:</label>
+            <select id="gmFinTypeInput">
+              <option value="Despesa">Despesa</option>
+              <option value="Receita">Receita</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="gmFinStatusInput">Status:</label>
+            <select id="gmFinStatusInput">
+              <option value="Pago">Pago</option>
+              <option value="Pendente">Pendente</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="gmFinSupplierInput">Fornecedor / Origem:</label>
+            <input type="text" id="gmFinSupplierInput" placeholder="Ex: Fornecedor / Nuvemshop / Loja" />
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="gmFinAmountInput">Valor (R$):</label>
+            <input type="number" id="gmFinAmountInput" step="0.01" min="0" required />
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:0.65rem;">
+          <label for="gmFinDescInput">Descrição:</label>
+          <input type="text" id="gmFinDescInput" required placeholder="Ex: Reposição de estoque, frete, embalagem..." />
+        </div>
+        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
+          <button type="button" id="btnCancelGmFinModal" class="btn-sm">Cancelar</button>
+          <button type="submit" class="btn-primary"><i class="ph ph-check"></i> Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const closeModal = () => overlay.classList.remove('active');
+  document.getElementById('btnCloseGmFinModal')?.addEventListener('click', closeModal);
+  document.getElementById('btnCancelGmFinModal')?.addEventListener('click', closeModal);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
+  });
+
+  document.getElementById('formGmFinanceAction')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mode = document.getElementById('gmFinModalMode').value;
+    const type = document.getElementById('gmFinTypeInput').value;
+    const status = document.getElementById('gmFinStatusInput').value;
+    const supplier = document.getElementById('gmFinSupplierInput').value.trim();
+    const amount = Math.max(0, parseFloat(document.getElementById('gmFinAmountInput').value) || 0);
+    const description = document.getElementById('gmFinDescInput').value.trim();
+
+    if (!description) return showToast('Informe a descrição do lançamento.');
+
+    finEntries.unshift({
+      id: 'FIN-' + String(Date.now()).slice(-6),
+      type,
+      status,
+      category: mode === 'supplier' ? 'Fornecedores' : 'Controle Financeiro',
+      channel: 'Venda Presencial',
+      supplier: supplier || (mode === 'supplier' ? 'Fornecedor' : ''),
+      seller: activeAccount?.displayName || activeAccount?.username || 'ADMIN',
+      description,
+      amount,
+      date: getNowBrDateTime()
+    });
+
+    saveAll();
+    renderFinance();
+    closeModal();
+    showToast('Lançamento financeiro salvo!');
+  });
+}
+
+function openFinanceModalByMode(mode, param) {
+  ensureFinanceModalOverlay();
+  if (typeof navigateToSection === 'function') {
+    navigateToSection('financeiro', 'Controle Financeiro', 'control');
+  }
+  const overlay = document.getElementById('gmFinanceActionModalOverlay');
+  const titleEl = document.getElementById('gmFinModalTitle');
+  const modeEl = document.getElementById('gmFinModalMode');
+  const supInp = document.getElementById('gmFinSupplierInput');
+  const descInp = document.getElementById('gmFinDescInput');
+  const amtInp = document.getElementById('gmFinAmountInput');
+
+  if (modeEl) modeEl.value = mode;
+  if (titleEl) {
+    titleEl.textContent = mode === 'supplier'
+      ? 'Fornecedor / Compras Financeiras'
+      : 'Controle Financeiro — Novo Lançamento';
+  }
+  if (supInp) {
+    supInp.value = typeof param === 'string' ? param : '';
+  }
+  if (descInp) descInp.value = '';
+  if (amtInp) amtInp.value = '';
+
+  overlay?.classList.add('active');
+}
+
+window.openFinanceControlModal = function (modeOrId) {
+  openFinanceModalByMode('control', modeOrId);
+};
+
+window.openFinanceSupplierModal = function (supplierId) {
+  openFinanceModalByMode('supplier', supplierId);
+};
+
+function renderFinance() {
+  const esc = getFinanceSafeEsc();
+  syncSalesToFinanceEntries();
+
+  const entries = Array.isArray(finEntries) ? finEntries : [];
+  const receitas = entries
+    .filter(f => f.type === 'Receita')
+    .reduce((acc, f) => acc + Number(f.amount || 0), 0);
+  const despesas = entries
+    .filter(f => f.type === 'Despesa')
+    .reduce((acc, f) => acc + Number(f.amount || 0), 0);
+  const saldo = receitas - despesas;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt('finMetricReceitas', fmtBRL(receitas));
+  setTxt('finMetricDespesas', fmtBRL(despesas));
+  setTxt('finMetricSaldo', fmtBRL(saldo));
+  setTxt('dashSaldoLiquido', fmtBRL(saldo));
+
+  const tbody = document.getElementById('tableFinanceEntries') || document.getElementById('tableFinanceList');
+  if (!tbody) return;
+
+  const filtered = entries.filter(f => {
+    const matchType = finTypeFilter === 'todos' || f.type === finTypeFilter;
+    const matchStatus = finStatusFilter === 'todos' || f.status === finStatusFilter;
+    const matchChannel = finChannelFilter === 'todos' || f.channel === finChannelFilter;
+    const matchSupplier = finSupplierFilter === 'todos' || String(f.supplier || '') === finSupplierFilter;
+    const matchSeller = finSellerFilter === 'todos' || String(f.seller || '') === finSellerFilter;
+    return matchType && matchStatus && matchChannel && matchSupplier && matchSeller;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1.1rem;">Nenhum lançamento financeiro encontrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.slice(0, 80).map(f => {
+    const isRec = f.type === 'Receita';
+    const badgeCls = isRec ? 'badge-receita' : 'badge-despesa';
+    return `
+      <tr>
+        <td>${esc(f.date || '-')}</td>
+        <td><span class="badge-tag ${badgeCls}">${esc(f.type || 'Receita')}</span></td>
+        <td>
+          <strong>${esc(f.description || '-')}</strong>
+          ${f.supplier ? `<div style="font-size:0.74rem; color:#9ca3af;">Fornecedor: ${esc(f.supplier)}</div>` : ''}
+        </td>
+        <td><span class="badge-tag badge-info">${esc(f.status || 'Pago')}</span></td>
+        <td><strong style="color:${isRec ? '#34d399' : '#f87171'};">${fmtBRL(f.amount || 0)}</strong></td>
+        <td>
+          ${f.isAutoSale
+            ? `<span style="color:#9ca3af; font-size:0.78rem;">Automático</span>`
+            : `<button type="button" class="btn-sm btn-danger" onclick="deleteFinanceEntryItem('${esc(f.id)}')">Excluir</button>`}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.deleteFinanceEntryItem = function (id) {
+  if (!confirm('Deseja excluir este lançamento financeiro?')) return;
+  finEntries = finEntries.filter(f => String(f.id) !== String(id));
+  saveAll();
+  renderFinance();
+  showToast('Lançamento removido.');
+};
+
+function initFinanceModule() {
+  ensureFinanceModalOverlay();
+  syncSalesToFinanceEntries();
+  renderFinance();
+}
+
+const _originalLogoutBeforeLgpd = typeof logoutCurrentSession === 'function' ? logoutCurrentSession : null;
+logoutCurrentSession = function (showMsg = true) {
+  products = [];
+  clients = [];
+  sales = [];
+  warranties = [];
+  quotes = [];
+  cashMoves = [];
+  rmaList = [];
+  finEntries = [];
+
+  [
+    STORAGE_KEYS.PRODUCTS,
+    STORAGE_KEYS.CLIENTS,
+    STORAGE_KEYS.SALES,
+    STORAGE_KEYS.WARRANTIES,
+    STORAGE_KEYS.QUOTES,
+    STORAGE_KEYS.CASH_MOVES,
+    STORAGE_KEYS.RMA,
+    STORAGE_KEYS.FINANCE
+  ].forEach(key => {
+    if (key) localStorage.removeItem(key);
+  });
+
+  if (typeof _originalLogoutBeforeLgpd === 'function') {
+    return _originalLogoutBeforeLgpd(showMsg);
+  }
 };
 
 document.addEventListener('click', (e) => {
@@ -5261,4 +5533,27 @@ window.selectClientForSale = function (cod) {
   document.getElementById('modalOrderObservation').value = '';
   document.getElementById('modalSaleDate').value = getNowBrDateTime();
   document.getElementById('pdvModalOverlay').classList.add('active');
+};
+window.openFinanceControlModal = window.openFinanceControlModal || function (modeOrId) {
+  if (typeof openFinanceModal === 'function') {
+    return openFinanceModal(modeOrId);
+  }
+  if (typeof navigateToSection === 'function') {
+    navigateToSection('financeiro', 'Controle Financeiro', 'control');
+  }
+  if (typeof showToast === 'function') {
+    showToast('Controle financeiro aberto.');
+  }
+};
+
+window.openFinanceSupplierModal = window.openFinanceSupplierModal || function (supplierId) {
+  if (typeof openFinanceModal === 'function') {
+    return openFinanceModal(supplierId);
+  }
+  if (typeof navigateToSection === 'function') {
+    navigateToSection('financeiro', 'Controle Financeiro', 'control');
+  }
+  if (typeof showToast === 'function') {
+    showToast('Gestão de fornecedores no módulo financeiro.');
+  }
 };
