@@ -6131,7 +6131,7 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
   }, true);
 })();
 // ============================================================================
-// BUSCA RÁPIDA DE CLIENTE NO MODAL DE VENDA ("NOVA VENDA PDV")
+// BUSCA RÁPIDA DE CLIENTE NO MODAL DE VENDA ("NOVA VENDA PDV") — PADRÃO PRODUTO
 // ============================================================================
 (function initSaleClientSearchablePicker() {
   if (window.__gmSaleClientPickerBound) return;
@@ -6144,12 +6144,24 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
       : Array.from(document.querySelectorAll('select'));
 
     return candidates.find(sel => {
+      if (sel.id === 'prodSupplierSelect') return false;
       const opts = Array.from(sel.options || []);
-      const hasBalcao = opts.some(o => (o.textContent || '').toLowerCase().includes('consumidor balcão') || (o.textContent || '').toLowerCase().includes('avulso'));
-      const hasManyClients = opts.length >= 4;
+      const hasBalcao = opts.some(o =>
+        (o.textContent || '').toLowerCase().includes('consumidor balcão') ||
+        (o.textContent || '').toLowerCase().includes('avulso')
+      );
+      const hasManyClients = opts.length >= 3;
       const idOrName = `${sel.id || ''} ${sel.name || ''}`.toLowerCase();
       return (hasBalcao && hasManyClients) || idOrName.includes('client') || idOrName.includes('cliente');
     }) || null;
+  }
+
+  function escapeClientHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function ensureClientSearchBox(selectEl) {
@@ -6157,39 +6169,50 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     const parent = selectEl.parentElement;
     if (!parent) return null;
 
+    // Esconde o select nativo mantendo-o no DOM para o restante do sistema
+    selectEl.style.display = 'none';
+
     let wrapper = document.getElementById('gmSaleClientSearchWrapper');
     if (!wrapper) {
       wrapper = document.createElement('div');
       wrapper.id = 'gmSaleClientSearchWrapper';
       wrapper.style.position = 'relative';
-      wrapper.style.marginTop = '0.4rem';
+      wrapper.style.width = '100%';
 
       wrapper.innerHTML = `
-        <div style="display:flex; gap:0.35rem; align-items:center;">
+        <div style="display:flex; gap:0.4rem; align-items:center;">
           <input
             type="text"
             id="gmSaleClientSearchInput"
-            placeholder="Digite nome, telefone ou código do cliente..."
+            placeholder="Buscar cliente (nome, CPF/fone ou Balcão)..."
             autocomplete="off"
-            style="flex:1; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid #374151; background:#111827; color:#f9fafb; font-size:0.84rem;"
+            style="flex:1; padding:0.55rem 0.7rem; border-radius:8px; border:1px solid #d97706; background:#141b26; color:#f9fafb; font-size:0.86rem; outline:none;"
           />
           <button
             type="button"
             id="gmSaleClientBalcaoBtn"
             class="btn-sm"
             title="Selecionar Consumidor Balcão / Avulso"
-            style="white-space:nowrap; padding:0.42rem 0.6rem;"
+            style="white-space:nowrap; padding:0.5rem 0.65rem;"
           >Balcão</button>
         </div>
         <div
           id="gmSaleClientSearchDropdown"
-          style="display:none; position:absolute; left:0; right:0; top:100%; z-index:9999; max-height:210px; overflow-y:auto; background:#0f172a; border:1px solid #3b82f6; border-radius:8px; margin-top:4px; box-shadow:0 12px 24px rgba(0,0,0,0.65);"
+          style="display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:9999; max-height:230px; overflow-y:auto; background:#151c28; border:1px solid #2b3548; border-radius:8px; box-shadow:0 14px 28px rgba(0,0,0,0.7);"
         ></div>
       `;
 
       selectEl.insertAdjacentElement('afterend', wrapper);
     } else if (wrapper.previousElementSibling !== selectEl) {
       selectEl.insertAdjacentElement('afterend', wrapper);
+    }
+
+    const input = document.getElementById('gmSaleClientSearchInput');
+    if (input && document.activeElement !== input && !input.value) {
+      const selectedOpt = Array.from(selectEl.options || []).find(o => o.value === selectEl.value);
+      if (selectedOpt && selectedOpt.textContent) {
+        input.value = selectedOpt.textContent.trim();
+      }
     }
 
     return wrapper;
@@ -6202,39 +6225,47 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     const term = String(queryText || '').toLowerCase().trim();
     const options = Array.from(selectEl.options || []);
 
+    // Se o usuário apagar ou digitar um termo, busca em qualquer parte do texto
     const matches = options.filter(opt => {
       const label = String(opt.textContent || '').trim();
       const val = String(opt.value || '').trim();
       if (!label) return false;
       if (!term) return true;
       return label.toLowerCase().includes(term) || val.toLowerCase().includes(term);
-    }).slice(0, 35);
+    }).slice(0, 40);
 
     if (matches.length === 0) {
-      dropdown.innerHTML = `<div style="padding:0.6rem 0.75rem; color:#9ca3af; font-size:0.82rem;">Nenhum cliente encontrado para "${term.replace(/</g, '&lt;')}"</div>`;
+      dropdown.innerHTML = `<div style="padding:0.65rem 0.8rem; color:#9ca3af; font-size:0.83rem;">Nenhum cliente encontrado para "${escapeClientHtml(term)}"</div>`;
       dropdown.style.display = 'block';
       return;
     }
 
     dropdown.innerHTML = matches.map(opt => {
-      const safeLabel = String(opt.textContent || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      const rawLabel = String(opt.textContent || '').trim();
       const isSelected = opt.value === selectEl.value;
+      const parts = rawLabel.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      const mainText = parts ? parts[1] : rawLabel;
+      const subText = parts ? parts[2] : '';
+
       return `
         <button
           type="button"
-          data-client-val="${String(opt.value || '').replace(/"/g, '&quot;')}"
-          style="display:block; width:100%; text-align:left; padding:0.5rem 0.75rem; border:0; border-bottom:1px solid rgba(255,255,255,0.06); background:${isSelected ? 'rgba(59,130,246,0.22)' : 'transparent'}; color:#f3f4f6; font-size:0.83rem; cursor:pointer;"
-        >${safeLabel}</button>
+          data-client-val="${escapeClientHtml(opt.value || '')}"
+          data-client-label="${escapeClientHtml(rawLabel)}"
+          style="display:block; width:100%; text-align:left; padding:0.6rem 0.8rem; border:0; border-bottom:1px solid rgba(255,255,255,0.06); background:${isSelected ? 'rgba(217,119,6,0.16)' : 'transparent'}; color:#f3f4f6; cursor:pointer; transition:background 0.12s;"
+          onmouseover="this.style.background='rgba(255,255,255,0.06)'"
+          onmouseout="this.style.background='${isSelected ? 'rgba(217,119,6,0.16)' : 'transparent'}'"
+        >
+          <div style="font-size:0.85rem; font-weight:600; color:#f9fafb;">${escapeClientHtml(mainText)}</div>
+          ${subText ? `<div style="font-size:0.76rem; color:#9ca3af; margin-top:2px;">${escapeClientHtml(subText)}</div>` : ''}
+        </button>
       `;
     }).join('');
 
     dropdown.style.display = 'block';
   }
 
-  function applyClientSelection(selectEl, value) {
+  function applyClientSelection(selectEl, value, labelOverride = '') {
     if (!selectEl) return;
     selectEl.value = value;
     selectEl.dispatchEvent(new Event('change', { bubbles: true }));
@@ -6242,8 +6273,9 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     const input = document.getElementById('gmSaleClientSearchInput');
     const dropdown = document.getElementById('gmSaleClientSearchDropdown');
     const selectedOpt = Array.from(selectEl.options || []).find(o => o.value === value);
-    if (input && selectedOpt) {
-      input.value = selectedOpt.textContent || '';
+
+    if (input) {
+      input.value = labelOverride || (selectedOpt ? String(selectedOpt.textContent || '').trim() : '');
     }
     if (dropdown) {
       dropdown.style.display = 'none';
@@ -6260,7 +6292,7 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
   document.addEventListener('focusin', (e) => {
     if (e.target && e.target.id === 'gmSaleClientSearchInput') {
       const selectEl = findSaleClientSelect();
-      renderClientDropdown(selectEl, e.target.value);
+      renderClientDropdown(selectEl, '');
     }
   });
 
@@ -6271,7 +6303,11 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
       if (firstBtn && dropdown.style.display !== 'none') {
         e.preventDefault();
         const selectEl = findSaleClientSelect();
-        applyClientSelection(selectEl, firstBtn.getAttribute('data-client-val') || '');
+        applyClientSelection(
+          selectEl,
+          firstBtn.getAttribute('data-client-val') || '',
+          firstBtn.getAttribute('data-client-label') || ''
+        );
       }
     }
   });
@@ -6281,7 +6317,11 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     if (optBtn) {
       e.preventDefault();
       const selectEl = findSaleClientSelect();
-      applyClientSelection(selectEl, optBtn.getAttribute('data-client-val') || '');
+      applyClientSelection(
+        selectEl,
+        optBtn.getAttribute('data-client-val') || '',
+        optBtn.getAttribute('data-client-label') || ''
+      );
       return;
     }
 
@@ -6291,7 +6331,7 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
       const balcaoOpt = Array.from(selectEl?.options || []).find(o =>
         (o.textContent || '').toLowerCase().includes('balcão') || (o.textContent || '').toLowerCase().includes('avulso')
       );
-      applyClientSelection(selectEl, balcaoOpt ? balcaoOpt.value : '');
+      applyClientSelection(selectEl, balcaoOpt ? balcaoOpt.value : '', balcaoOpt ? (balcaoOpt.textContent || '').trim() : 'Consumidor Balcão / Avulso');
       return;
     }
 
