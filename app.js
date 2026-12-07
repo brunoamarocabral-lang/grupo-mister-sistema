@@ -5557,3 +5557,146 @@ window.openFinanceSupplierModal = window.openFinanceSupplierModal || function (s
     showToast('Gestão de fornecedores no módulo financeiro.');
   }
 };
+// ============================================================================
+// RENDERIZAÇÃO DA ABA "ESTOQUE & LOTES" (ITENS IMPORTADOS / CADASTRADOS)
+// ============================================================================
+function getStockSafeEsc() {
+  if (typeof escapeHtml === 'function') return escapeHtml;
+  if (typeof esc === 'function') return esc;
+  return (v) => String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderStock() {
+  const esc = getStockSafeEsc();
+  const list = Array.isArray(products) ? products : [];
+
+  const totalUnits = list.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+  const lowStockCount = list.filter(p => (Number(p.qty) || 0) <= 2).length;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt('stockMetricTotalUnits', totalUnits);
+  setTxt('stockMetricLowStock', lowStockCount);
+  setTxt('dashTotalStockUnits', `${totalUnits} un.`);
+
+  const stockSection = document.getElementById('estoque');
+  const searchInp = stockSection?.querySelector('input[type="text"], input[type="search"]')
+    || document.getElementById('stockSearchInput');
+  const selects = stockSection ? Array.from(stockSection.querySelectorAll('select')) : [];
+  const catSel = document.getElementById('stockCategoryFilter') || selects[0] || null;
+  const availSel = document.getElementById('stockAvailabilityFilter') || selects[1] || null;
+
+  const term = String(searchInp?.value || '').toLowerCase().trim();
+  const catVal = String(catSel?.value || 'todos').toLowerCase();
+  const availVal = String(availSel?.value || 'todos').toLowerCase();
+
+  const filtered = list.filter(p => {
+    const qtyNum = Number(p.qty) || 0;
+    const matchTerm = !term
+      || String(p.id || '').toLowerCase().includes(term)
+      || String(p.name || '').toLowerCase().includes(term)
+      || String(p.imei || '').toLowerCase().includes(term)
+      || String(p.supplier || '').toLowerCase().includes(term)
+      || String(p.condition || '').toLowerCase().includes(term)
+      || String(p.battery || '').toLowerCase().includes(term);
+
+    const prodCat = String(p.condition || '').toLowerCase();
+    const matchCat = !catVal || catVal === 'todos' || catVal === 'todas' || prodCat.includes(catVal);
+
+    let matchAvail = true;
+    if (availVal.includes('dispon') || availVal === 'yes' || availVal === 'em_estoque') {
+      matchAvail = qtyNum > 0;
+    } else if (availVal.includes('esgot') || availVal === 'out' || availVal === 'zero') {
+      matchAvail = qtyNum <= 0;
+    } else if (availVal.includes('baixo') || availVal === 'low') {
+      matchAvail = qtyNum <= 2;
+    }
+
+    return matchTerm && matchCat && matchAvail;
+  });
+
+  const tbody = document.getElementById('tableStockList')
+    || document.getElementById('tableStockProducts')
+    || stockSection?.querySelector('tbody');
+
+  if (!tbody) return;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; color:var(--text-muted); padding:1.2rem;">
+          ${list.length === 0
+            ? 'Nenhum item no estoque. Importe uma planilha CSV/PDF ou clique em "+ Novo Produto".'
+            : 'Nenhum item encontrado para o filtro selecionado.'}
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  const tempTable = document.createElement('tbody');
+
+  tempTable.innerHTML = filtered.slice(0, 250).map(p => {
+    const qtyNum = Number(p.qty) || 0;
+    const catVol = [p.condition, p.battery].filter(Boolean).join(' • ') || '-';
+    const expiryBadge = typeof renderCriticalExpiryBadge === 'function'
+      ? renderCriticalExpiryBadge(p.expiry)
+      : '';
+    const qtyBadge = qtyNum <= 0
+      ? `<span class="badge-tag badge-despesa">0 un.</span>`
+      : qtyNum <= 2
+      ? `<span class="badge-tag badge-warning">${qtyNum} un.</span>`
+      : `<span class="badge-tag badge-receita">${qtyNum} un.</span>`;
+    const actionCell = typeof renderStockActionButton === 'function'
+      ? renderStockActionButton(p.id)
+      : `<button type="button" class="btn-sm btn-blue" onclick="openEditProductModal('${esc(p.id)}')">Editar</button>`;
+
+    return `
+      <tr>
+        <td><strong>${esc(p.id)}</strong></td>
+        <td>
+          <strong>${esc(p.name)}</strong>
+          ${p.supplier ? `<div style="font-size:0.73rem; color:#9ca3af;">${esc(p.supplier)}</div>` : ''}
+        </td>
+        <td><code>${esc(p.imei || '-')}</code></td>
+        <td>${esc(catVol)}</td>
+        <td style="white-space:nowrap;">${formatDateSafe(p.expiry)}${expiryBadge}</td>
+        <td><strong style="color:#34d399;">${fmtBRL(p.price || 0)}</strong></td>
+        <td>${qtyBadge}</td>
+        <td style="white-space:nowrap;">${actionCell}</td>
+      </tr>
+    `;
+  }).join('');
+
+  while (tempTable.firstChild) {
+    fragment.appendChild(tempTable.firstChild);
+  }
+
+  tbody.innerHTML = '';
+  tbody.appendChild(fragment);
+}
+
+(function bindStockTabFiltersOnce() {
+  if (window.__gmStockFiltersBound) return;
+  window.__gmStockFiltersBound = true;
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.closest('#estoque')) {
+      renderStock();
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.closest('#estoque')) {
+      renderStock();
+    }
+  });
+})();
