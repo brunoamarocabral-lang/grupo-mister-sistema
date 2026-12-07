@@ -6008,3 +6008,125 @@ window.openNewProductModal = function () {
   ensureProductSupplierFieldInModal();
   populateProductSupplierSelect();
 })();
+
+// ============================================================================
+// INTEGRAÇÃO FRONTEND -> BACKEND MELHOR ENVIO AO CADASTRAR VENDA
+// ============================================================================
+function resolveClientAddressForSale(sale) {
+  const list = Array.isArray(clients) ? clients : [];
+  const saleClientName = String(sale?.client || '').trim().toLowerCase();
+  const salePhoneDigits = typeof normalizeDigits === 'function'
+    ? normalizeDigits(sale?.phone || '')
+    : String(sale?.phone || '').replace(/\D/g, '');
+
+  const found = list.find(c => {
+    const byName = saleClientName && String(c.name || '').trim().toLowerCase() === saleClientName;
+    const cPhone = typeof normalizeDigits === 'function'
+      ? normalizeDigits(c.phone || '')
+      : String(c.phone || '').replace(/\D/g, '');
+    const byPhone = salePhoneDigits && cPhone && cPhone.includes(salePhoneDigits);
+    return byName || byPhone;
+  });
+
+  return {
+    clientDocument: found?.cpf || '',
+    address: {
+      postalCode: found?.cep || '',
+      street: found?.street || '',
+      number: found?.number || '',
+      complement: found?.complement || '',
+      neighborhood: found?.neighborhood || '',
+      city: found?.city || '',
+      state: found?.state || ''
+    }
+  };
+}
+
+window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = false) {
+  const sale = (Array.isArray(sales) ? sales : []).find(s => String(s.id) === String(saleId));
+  if (!sale) return null;
+
+  const clientInfo = resolveClientAddressForSale(sale);
+  const cepDigits = String(clientInfo.address.postalCode || '').replace(/\D/g, '');
+
+  if (cepDigits.length !== 8) {
+    if (!silentWhenMissingCep) {
+      showToast(`Venda #${sale.id}: cadastre o CEP do cliente para enviar ao Melhor Envio.`);
+    }
+    return null;
+  }
+
+  const parsedItems = Array.isArray(sale.rawItems) && sale.rawItems.length > 0
+    ? sale.rawItems
+    : (typeof parseSaleItemsStringToArray === 'function' ? parseSaleItemsStringToArray(sale.items) : []);
+
+  try {
+    const res = await fetch(`${BACKEND_API_URL}/api/shipping/melhor-envio/cart`, {
+      method: 'POST',
+      headers: typeof getAuthHeaders === 'function' ? getAuthHeaders() : { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        saleId: sale.id,
+        clientName: sale.client,
+        clientPhone: sale.phone,
+        clientDocument: clientInfo.clientDocument,
+        address: clientInfo.address,
+        items: parsedItems,
+        totalValue: Number(sale.total || 0)
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data?.error || `Falha ao enviar pedido #${sale.id} ao Melhor Envio.`);
+      return null;
+    }
+
+    sale.melhorEnvioId = data.melhorEnvioId || sale.melhorEnvioId || '';
+    sale.melhorEnvioProtocol = data.protocol || '';
+    if (data.tracking && !sale.trackingCode) {
+      sale.trackingCode = String(data.tracking).toUpperCase();
+    }
+    sale.melhorEnvioSyncedAt = new Date().toISOString();
+
+    saveAll();
+    renderAll();
+    showToast(`Pedido #${sale.id} enviado para o carrinho do Melhor Envio!`);
+    return data;
+  } catch (_) {
+    showToast('Erro de conexão ao enviar pedido para o Melhor Envio.');
+    return null;
+  }
+};
+
+(function hookSaleCreationToMelhorEnvio() {
+  if (window.__gmMelhorEnvioSaleHookBound) return;
+  window.__gmMelhorEnvioSaleHookBound = true;
+
+  let lastProcessedSaleId = null;
+
+  const triggerForLatestShippingSale = () => {
+    setTimeout(() => {
+      if (!Array.isArray(sales) || sales.length === 0) return;
+      const latest = sales[0];
+      if (!latest || !latest.id || String(latest.id) === String(lastProcessedSaleId)) return;
+
+      const method = String(latest.shippingMethod || '');
+      const shouldSend = method === 'Correios' || method === 'Motoboy' || method.toLowerCase().includes('envio');
+      if (!shouldSend) return;
+
+      lastProcessedSaleId = latest.id;
+      window.sendSaleToMelhorEnvio(latest.id, true);
+    }, 120);
+  };
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('#btnModalConfirmSale');
+    if (btn) triggerForLatestShippingSale();
+  }, true);
+
+  document.addEventListener('submit', (e) => {
+    if (e.target && e.target.id === 'formFastPdv') {
+      triggerForLatestShippingSale();
+    }
+  }, true);
+})();
