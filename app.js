@@ -6352,3 +6352,697 @@ window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = fa
     observer.observe(document.body, { childList: true, subtree: true });
   }
 })();
+// ============================================================================
+// MÓDULO INTERATIVO: FINANCEIRO — VISÃO GERAL & EXTRATO (PERÍODO + TICKET MÉDIO)
+// ============================================================================
+(function initFinanceOverviewSpreadsheetModule() {
+  if (window.__gmFinanceOverviewSpreadsheetBound) return;
+  window.__gmFinanceOverviewSpreadsheetBound = true;
+
+  const escFn = (v) => {
+    if (typeof escapeHtml === 'function') return escapeHtml(v);
+    if (typeof esc === 'function') return esc(v);
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  const fmtMoney = (n) => {
+    if (typeof fmtBRL === 'function') return fmtBRL(Number(n) || 0);
+    return (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  };
+
+  function getFinanceSection() {
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, .page-title, .section-title'));
+    const matchHeading = headings.find(h => (h.textContent || '').toLowerCase().includes('visão geral & extrato'));
+    if (matchHeading) {
+      return matchHeading.closest('section, .view-section, .tab-content, .page-content, main') || matchHeading.parentElement;
+    }
+    return document.getElementById('financeiro') || document.getElementById('finance') || null;
+  }
+
+  function parseDateFlexible(raw) {
+    if (!raw) return null;
+    const str = String(raw).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+      const [y, m, d] = str.slice(0, 10).split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(str)) {
+      const [d, m, y] = str.slice(0, 10).split('/').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+    const dt = new Date(str);
+    if (Number.isNaN(dt.getTime())) return null;
+    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  }
+
+  function isWithinSelectedPeriod(rawDate) {
+    const preset = document.getElementById('gmFinPeriodPreset')?.value || 'all';
+    if (preset === 'all') return true;
+
+    const dt = parseDateFlexible(rawDate);
+    if (!dt) return false;
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if (preset === 'today') {
+      return dt.getTime() === today.getTime();
+    }
+
+    if (preset === '7d') {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 6);
+      return dt >= start && dt <= today;
+    }
+
+    if (preset === '30d') {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 29);
+      return dt >= start && dt <= today;
+    }
+
+    if (preset === 'month') {
+      return dt.getFullYear() === today.getFullYear() && dt.getMonth() === today.getMonth();
+    }
+
+    if (preset === 'custom') {
+      const fromDt = parseDateFlexible(document.getElementById('gmFinDateFrom')?.value || '');
+      const toDt = parseDateFlexible(document.getElementById('gmFinDateTo')?.value || '');
+      if (fromDt && dt < fromDt) return false;
+      if (toDt && dt > toDt) return false;
+      return true;
+    }
+
+    return true;
+  }
+
+  function getDueUrgency(item) {
+    const statusText = String(item?.status || '').toLowerCase();
+    const isSettled = statusText.includes('pago') || statusText.includes('recebido') || statusText.includes('conclu');
+    if (isSettled) return { level: 'ok', label: '' };
+
+    const rawDue = item?.dueDate || item?.vencimento || item?.due_date || item?.expiry || '';
+    const dueDt = parseDateFlexible(rawDue);
+    if (!dueDt) return { level: 'none', label: '' };
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const diffDays = Math.round((dueDt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays < 0) {
+      return { level: 'urgent', label: `Vencido há ${Math.abs(diffDays)}d` };
+    }
+    if (diffDays <= 7) {
+      return { level: 'urgent', label: diffDays === 0 ? 'Vence hoje' : `Vence em ${diffDays}d` };
+    }
+    return { level: 'upcoming', label: `Vence em ${diffDays}d` };
+  }
+
+  function computeSaleCmv(sale) {
+    const prodList = Array.isArray(products) ? products : [];
+    const findProductCost = (itemName) => {
+      const clean = String(itemName || '').toLowerCase().trim();
+      if (!clean) return 0;
+      const found = prodList.find(p => {
+        const pName = String(p.name || '').toLowerCase().trim();
+        return pName === clean || pName.includes(clean) || clean.includes(pName);
+      });
+      return Number(found?.cost || 0);
+    };
+
+    if (Array.isArray(sale?.rawItems) && sale.rawItems.length > 0) {
+      return sale.rawItems.reduce((acc, it) => {
+        const qty = Math.max(1, Number(it.qty || it.quantity || 1));
+        const unitCost = Number(it.cost || 0) > 0 ? Number(it.cost) : findProductCost(it.name);
+        return acc + (qty * unitCost);
+      }, 0);
+    }
+
+    if (typeof parseSaleItemsStringToArray === 'function' && sale?.items) {
+      const parsed = parseSaleItemsStringToArray(sale.items);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.reduce((acc, it) => {
+          const qty = Math.max(1, Number(it.qty || 1));
+          const unitCost = findProductCost(it.name);
+          return acc + (qty * unitCost);
+        }, 0);
+      }
+    }
+
+    const estRatio = Number(sale?.cmv || 0);
+    return estRatio > 0 ? estRatio : Number(sale?.total || 0) * 0.45;
+  }
+
+  function computeFinanceNumbers(filteredEntries) {
+    const entries = Array.isArray(filteredEntries) ? filteredEntries : [];
+    const salesList = Array.isArray(sales) ? sales : [];
+
+    const validSales = salesList.filter(s => {
+      const st = String(s?.status || '').toLowerCase();
+      if (st.includes('cancel') || st.includes('estorn')) return false;
+      const sDate = s?.date || s?.createdAt || s?.created_at || '';
+      return isWithinSelectedPeriod(sDate);
+    });
+
+    const salesRevenue = validSales.reduce((acc, s) => acc + (Number(s?.total || 0) || 0), 0);
+    const salesCmv = validSales.reduce((acc, s) => acc + computeSaleCmv(s), 0);
+
+    let extraRevenue = 0;
+    let extraRevenueCount = 0;
+    let extraCmv = 0;
+    let totalExpenses = 0;
+
+    entries.forEach(item => {
+      const val = Math.abs(Number(item?.amount ?? item?.value ?? item?.valor ?? 0) || 0);
+      const typeStr = String(item?.type || item?.tipo || '').toLowerCase();
+      const catStr = String(item?.category || item?.categoria || '').toLowerCase();
+
+      if (typeStr.includes('receita') || typeStr.includes('entrada')) {
+        extraRevenue += val;
+        extraRevenueCount += 1;
+      } else if (catStr.includes('cmv') || catStr.includes('custo mercadoria')) {
+        extraCmv += val;
+      } else {
+        totalExpenses += val;
+      }
+    });
+
+    const grossRevenue = salesRevenue + extraRevenue;
+    const estimatedCmv = salesCmv + extraCmv;
+    const netProfit = grossRevenue - estimatedCmv - totalExpenses;
+
+    const avgTicket = validSales.length > 0
+      ? salesRevenue / validSales.length
+      : (extraRevenueCount > 0 ? extraRevenue / extraRevenueCount : 0);
+
+    return {
+      grossRevenue,
+      estimatedCmv,
+      totalExpenses,
+      netProfit,
+      avgTicket,
+      salesCount: validSales.length
+    };
+  }
+
+  function ensureTicketCard(section) {
+    if (!section || document.getElementById('gmFinAvgTicketCard')) return;
+
+    const lucroCard = Array.from(section.querySelectorAll('.card, .stat-card, .metric-card, .kpi-card, [class*="card"]'))
+      .find(card => (card.textContent || '').toLowerCase().includes('lucro líquido') || (card.textContent || '').toLowerCase().includes('lucro liquido'));
+
+    if (!lucroCard || !lucroCard.parentElement) return;
+
+    const ticketCard = lucroCard.cloneNode(true);
+    ticketCard.id = 'gmFinAvgTicketCard';
+
+    const labels = Array.from(ticketCard.querySelectorAll('span, p, small, label, div')).filter(el => {
+      const t = (el.textContent || '').trim().toLowerCase();
+      return (t.includes('lucro líquido') || t.includes('lucro liquido')) && el.children.length === 0;
+    });
+    labels.forEach(lbl => {
+      lbl.textContent = 'Ticket Médio';
+    });
+
+    const valNode = Array.from(ticketCard.querySelectorAll('h1, h2, h3, h4, strong, p, span, div')).find(el => {
+      const t = (el.textContent || '').trim();
+      return /^r\$\s*[\d.,]+/i.test(t) && el.children.length === 0;
+    });
+    if (valNode) {
+      valNode.id = 'gmFinAvgTicketValue';
+      valNode.style.color = '#fbbf24';
+      valNode.textContent = fmtMoney(0);
+    }
+
+    lucroCard.insertAdjacentElement('afterend', ticketCard);
+  }
+
+  function ensureFinanceToolbarAndModal(section) {
+    if (!section) return;
+
+    ensureTicketCard(section);
+
+    if (!document.getElementById('gmFinAlertStyle')) {
+      const st = document.createElement('style');
+      st.id = 'gmFinAlertStyle';
+      st.textContent = `
+        tr.gm-fin-row-urgent td {
+          background: rgba(239, 68, 68, 0.14) !important;
+          border-top: 1px solid rgba(248, 113, 113, 0.45) !important;
+          border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
+        }
+        tr.gm-fin-row-urgent td:first-child {
+          border-left: 3px solid #ef4444 !important;
+        }
+        .gm-fin-due-urgent {
+          color: #fca5a5;
+          background: rgba(239, 68, 68, 0.22);
+          border: 1px solid rgba(248, 113, 113, 0.45);
+          padding: 2px 7px;
+          border-radius: 999px;
+          font-size: 0.72rem;
+          font-weight: 700;
+          display: inline-block;
+          margin-top: 3px;
+        }
+        .gm-fin-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.6rem;
+          align-items: center;
+          justify-content: space-between;
+          margin: 0.85rem 0;
+          padding: 0.7rem 0.85rem;
+          border-radius: 10px;
+          background: rgba(17, 24, 39, 0.75);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .gm-fin-toolbar input,
+        .gm-fin-toolbar select {
+          padding: 0.45rem 0.65rem;
+          border-radius: 8px;
+          border: 1px solid #374151;
+          background: #0f172a;
+          color: #f9fafb;
+          font-size: 0.83rem;
+        }
+        .gm-fin-inline-input {
+          padding: 0.28rem 0.45rem;
+          border-radius: 6px;
+          border: 1px solid #374151;
+          background: #0f172a;
+          color: #f9fafb;
+          font-size: 0.8rem;
+          width: 118px;
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const table = section.querySelector('table');
+    if (table && !document.getElementById('gmFinSpreadsheetToolbar')) {
+      const toolbar = document.createElement('div');
+      toolbar.id = 'gmFinSpreadsheetToolbar';
+      toolbar.className = 'gm-fin-toolbar';
+      toolbar.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; flex:1;">
+          <select id="gmFinPeriodPreset" title="Mensurar por período">
+            <option value="all">Período: Todo o período</option>
+            <option value="today">Hoje</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="month">Este mês</option>
+            <option value="custom">Personalizado...</option>
+          </select>
+          <span id="gmFinCustomDatesWrap" style="display:none; align-items:center; gap:0.35rem;">
+            <input type="date" id="gmFinDateFrom" title="Data inicial" />
+            <span style="color:#9ca3af; font-size:0.78rem;">até</span>
+            <input type="date" id="gmFinDateTo" title="Data final" />
+          </span>
+          <input type="text" id="gmFinSearchInput" placeholder="Buscar descrição, código, categoria ou obs..." style="min-width:210px; flex:1;" />
+          <select id="gmFinTypeFilter">
+            <option value="all">Tipo: Todos</option>
+            <option value="receita">Receita</option>
+            <option value="despesa">Despesa</option>
+          </select>
+          <select id="gmFinExpiryFilter">
+            <option value="all">Vencimentos: Todos</option>
+            <option value="urgent">Próximos de vencer / Vencidos (Vermelho)</option>
+          </select>
+          <button type="button" id="gmFinClearFiltersBtn" class="btn-sm">Limpar</button>
+        </div>
+        <div id="gmFinAlertSummary" style="font-size:0.8rem; color:#fca5a5; font-weight:600;"></div>
+      `;
+      table.insertAdjacentElement('beforebegin', toolbar);
+    }
+
+    if (!document.getElementById('gmFinAddModalOverlay')) {
+      const modal = document.createElement('div');
+      modal.id = 'gmFinAddModalOverlay';
+      modal.className = 'modal-overlay';
+      modal.innerHTML = `
+        <div class="modal-content gm-view-modal-card" style="max-width:560px;">
+          <div class="modal-header">
+            <h3><i class="ph ph-plus-circle" style="color:#fbbf24;"></i> Novo Lançamento Financeiro</h3>
+            <button type="button" id="gmFinCloseModalBtn" class="btn-close">&times;</button>
+          </div>
+          <form id="gmFinAddItemForm" class="modal-body">
+            <div class="gm-edit-sale-grid">
+              <div class="form-group">
+                <label for="gmFinItemDesc">Descrição:</label>
+                <input type="text" id="gmFinItemDesc" placeholder="Ex.: Compra de embalagens / Conta de luz" required />
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemType">Tipo:</label>
+                <select id="gmFinItemType">
+                  <option value="Despesa">Despesa</option>
+                  <option value="Receita">Receita</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemCategory">Categoria:</label>
+                <input type="text" id="gmFinItemCategory" list="gmFinCategorySuggestions" placeholder="Ex.: Fornecedores, Operacional, Frete" />
+                <datalist id="gmFinCategorySuggestions">
+                  <option value="Fornecedores"></option>
+                  <option value="Operacional"></option>
+                  <option value="Embalagens"></option>
+                  <option value="Marketing"></option>
+                  <option value="Taxas & Impostos"></option>
+                  <option value="Vendas Extras"></option>
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemValue">Valor (R$):</label>
+                <input type="number" id="gmFinItemValue" min="0.01" step="0.01" placeholder="0,00" required />
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemDate">Data do Lançamento:</label>
+                <input type="date" id="gmFinItemDate" required />
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemDueDate">Data de Vencimento (Alerta Vermelho):</label>
+                <input type="date" id="gmFinItemDueDate" />
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemStatus">Status:</label>
+                <select id="gmFinItemStatus">
+                  <option value="Pendente">Pendente</option>
+                  <option value="Pago">Pago</option>
+                  <option value="Recebido">Recebido</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gmFinItemObs">Observação:</label>
+                <input type="text" id="gmFinItemObs" placeholder="Detalhes, NF, parcela..." />
+              </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
+              <button type="button" id="gmFinCancelModalBtn" class="btn-sm">Cancelar</button>
+              <button type="submit" class="btn-primary">Salvar na Planilha</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const closeModal = () => modal.classList.remove('active');
+      document.getElementById('gmFinCloseModalBtn')?.addEventListener('click', closeModal);
+      document.getElementById('gmFinCancelModalBtn')?.addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      document.getElementById('gmFinAddItemForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!Array.isArray(window.finEntries)) window.finEntries = [];
+
+        const desc = (document.getElementById('gmFinItemDesc')?.value || '').trim();
+        const type = document.getElementById('gmFinItemType')?.value || 'Despesa';
+        const category = (document.getElementById('gmFinItemCategory')?.value || 'Geral').trim();
+        const amount = Math.max(0, parseFloat(document.getElementById('gmFinItemValue')?.value) || 0);
+        const date = document.getElementById('gmFinItemDate')?.value || new Date().toISOString().slice(0, 10);
+        const dueDate = document.getElementById('gmFinItemDueDate')?.value || '';
+        const status = document.getElementById('gmFinItemStatus')?.value || 'Pendente';
+        const obs = (document.getElementById('gmFinItemObs')?.value || '').trim();
+
+        const nextNum = window.finEntries.length + 1;
+        const newEntry = {
+          id: `FIN-${String(nextNum).padStart(3, '0')}-${Date.now().toString().slice(-4)}`,
+          date,
+          dueDate,
+          description: desc,
+          category,
+          type,
+          amount,
+          status,
+          obs,
+          notes: obs
+        };
+
+        window.finEntries.unshift(newEntry);
+        if (typeof saveAll === 'function') saveAll();
+        if (typeof renderAll === 'function') renderAll();
+        else renderFinanceOverviewSpreadsheet();
+        closeModal();
+        if (typeof showToast === 'function') {
+          showToast(`Lançamento "${desc}" adicionado ao Financeiro!`);
+        }
+      });
+    }
+  }
+
+  function renderFinanceOverviewSpreadsheet() {
+    const section = getFinanceSection();
+    if (!section) return;
+
+    ensureFinanceToolbarAndModal(section);
+
+    const presetEl = document.getElementById('gmFinPeriodPreset');
+    const customDatesWrap = document.getElementById('gmFinCustomDatesWrap');
+    if (presetEl && customDatesWrap) {
+      customDatesWrap.style.display = presetEl.value === 'custom' ? 'inline-flex' : 'none';
+    }
+
+    const allEntries = Array.isArray(finEntries) ? finEntries : [];
+    const periodEntries = allEntries.filter(it => isWithinSelectedPeriod(it?.date || it?.data || ''));
+
+    const { grossRevenue, estimatedCmv, totalExpenses, netProfit, avgTicket } = computeFinanceNumbers(periodEntries);
+
+    const cards = Array.from(section.querySelectorAll('.card, .stat-card, .metric-card, .kpi-card, [class*="card"]'));
+    cards.forEach(card => {
+      if (card.id === 'gmFinAvgTicketCard') return;
+      const rawTxt = (card.textContent || '').toLowerCase();
+      const valNode = Array.from(card.querySelectorAll('h1, h2, h3, h4, strong, p, span, div')).find(el => {
+        const t = (el.textContent || '').trim();
+        return /^r\$\s*[\d.,]+/i.test(t) && el.children.length === 0;
+      });
+      if (!valNode) return;
+
+      if (rawTxt.includes('receita bruta')) {
+        valNode.textContent = fmtMoney(grossRevenue);
+      } else if (rawTxt.includes('cmv estimado')) {
+        valNode.textContent = fmtMoney(estimatedCmv);
+      } else if (rawTxt.includes('despesas')) {
+        valNode.textContent = fmtMoney(totalExpenses);
+      } else if (rawTxt.includes('lucro líquido') || rawTxt.includes('lucro liquido')) {
+        valNode.textContent = fmtMoney(netProfit);
+        valNode.style.color = netProfit < 0 ? '#f87171' : '#34d399';
+      }
+    });
+
+    const avgTicketEl = document.getElementById('gmFinAvgTicketValue');
+    if (avgTicketEl) {
+      avgTicketEl.textContent = fmtMoney(avgTicket);
+    }
+
+    const table = section.querySelector('table');
+    const tbody = table?.querySelector('tbody');
+    if (!tbody) return;
+
+    const searchVal = String(document.getElementById('gmFinSearchInput')?.value || '').toLowerCase().trim();
+    const typeVal = String(document.getElementById('gmFinTypeFilter')?.value || 'all').toLowerCase();
+    const expiryVal = String(document.getElementById('gmFinExpiryFilter')?.value || 'all').toLowerCase();
+
+    const urgentCount = periodEntries.filter(it => getDueUrgency(it).level === 'urgent').length;
+    const summaryEl = document.getElementById('gmFinAlertSummary');
+    if (summaryEl) {
+      summaryEl.textContent = urgentCount > 0
+        ? `⚠ ${urgentCount} lançamento(s) vencido(s) ou vencendo em até 7 dias`
+        : '✓ Sem alertas críticos de vencimento';
+    }
+
+    const filtered = periodEntries.filter(it => {
+      const urg = getDueUrgency(it);
+      if (expiryVal === 'urgent' && urg.level !== 'urgent') return false;
+
+      const tStr = String(it?.type || it?.tipo || '').toLowerCase();
+      if (typeVal !== 'all' && !tStr.includes(typeVal)) return false;
+
+      if (!searchVal) return true;
+      const hay = [
+        it?.id,
+        it?.description,
+        it?.desc,
+        it?.category,
+        it?.categoria,
+        it?.type,
+        it?.tipo,
+        it?.status,
+        it?.obs,
+        it?.notes,
+        it?.dueDate,
+        it?.vencimento
+      ].map(v => String(v || '').toLowerCase()).join(' ');
+      return hay.includes(searchVal);
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align:center; color:#9ca3af; padding:1.25rem;">
+            ${allEntries.length === 0
+              ? 'Nenhum lançamento no extrato ainda. Clique em "+ Adicionar Item" para começar sua planilha.'
+              : 'Nenhum lançamento encontrado para o período e filtros aplicados.'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((it, idx) => {
+      const id = String(it?.id || `ITEM-${idx + 1}`);
+      const dateStr = it?.date || it?.data || '-';
+      const dueRaw = it?.dueDate || it?.vencimento || it?.due_date || it?.expiry || '';
+      const urg = getDueUrgency(it);
+      const isUrgent = urg.level === 'urgent';
+
+      const descMain = it?.description || it?.desc || it?.supplier || 'Lançamento';
+      const category = it?.category || it?.categoria || 'Geral';
+      const type = it?.type || it?.tipo || 'Despesa';
+      const valNum = Number(it?.amount ?? it?.value ?? it?.valor ?? 0) || 0;
+      const status = it?.status || 'Pendente';
+      const obs = it?.obs || it?.notes || '-';
+
+      const dueLine = dueRaw
+        ? `<div style="font-size:0.74rem; color:${isUrgent ? '#fca5a5' : '#9ca3af'}; margin-top:2px;">Venc.: ${escFn(dueRaw)}</div>`
+        : '';
+      const alertBadge = urg.level === 'urgent'
+        ? `<span class="gm-fin-due-urgent">${escFn(urg.label)}</span>`
+        : (urg.level === 'upcoming'
+          ? `<div style="font-size:0.72rem; color:#fbbf24; margin-top:2px;">${escFn(urg.label)}</div>`
+          : '');
+
+      return `
+        <tr class="${isUrgent ? 'gm-fin-row-urgent' : ''}">
+          <td><strong>${escFn(id)}</strong></td>
+          <td>
+            <div>${escFn(dateStr)}</div>
+            ${dueLine}
+            ${alertBadge}
+          </td>
+          <td><strong>${escFn(descMain)}</strong></td>
+          <td>${escFn(category)}</td>
+          <td>${escFn(type)}</td>
+          <td><strong style="color:${String(type).toLowerCase().includes('receita') ? '#34d399' : '#f87171'};">${fmtMoney(valNum)}</strong></td>
+          <td>
+            <select class="gm-fin-inline-input" data-gm-fin-status-id="${escFn(id)}" style="width:110px;">
+              <option value="Pendente" ${status === 'Pendente' ? 'selected' : ''}>Pendente</option>
+              <option value="Pago" ${status === 'Pago' ? 'selected' : ''}>Pago</option>
+              <option value="Recebido" ${status === 'Recebido' ? 'selected' : ''}>Recebido</option>
+            </select>
+          </td>
+          <td style="white-space:nowrap;">
+            <span style="margin-right:0.4rem; color:#d1d5db;">${escFn(obs)}</span>
+            <button type="button" class="btn-sm" data-gm-fin-del-id="${escFn(id)}" title="Excluir lançamento">Excluir</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  document.addEventListener('click', (e) => {
+    const addBtn = e.target?.closest?.('button');
+    if (addBtn && (addBtn.textContent || '').toLowerCase().includes('adicionar item')) {
+      const section = getFinanceSection();
+      if (section && section.contains(addBtn)) {
+        e.preventDefault();
+        ensureFinanceToolbarAndModal(section);
+        const dateInp = document.getElementById('gmFinItemDate');
+        if (dateInp && !dateInp.value) {
+          dateInp.value = new Date().toISOString().slice(0, 10);
+        }
+        document.getElementById('gmFinAddModalOverlay')?.classList.add('active');
+        return;
+      }
+    }
+
+    const delBtn = e.target?.closest?.('button[data-gm-fin-del-id]');
+    if (delBtn && Array.isArray(window.finEntries)) {
+      const targetId = delBtn.getAttribute('data-gm-fin-del-id');
+      window.finEntries = window.finEntries.filter(item => String(item?.id) !== String(targetId));
+      if (typeof saveAll === 'function') saveAll();
+      if (typeof renderAll === 'function') renderAll();
+      else renderFinanceOverviewSpreadsheet();
+      return;
+    }
+
+    if (e.target?.id === 'gmFinClearFiltersBtn') {
+      const pSel = document.getElementById('gmFinPeriodPreset');
+      const dFrom = document.getElementById('gmFinDateFrom');
+      const dTo = document.getElementById('gmFinDateTo');
+      const sInp = document.getElementById('gmFinSearchInput');
+      const tSel = document.getElementById('gmFinTypeFilter');
+      const eSel = document.getElementById('gmFinExpiryFilter');
+      if (pSel) pSel.value = 'all';
+      if (dFrom) dFrom.value = '';
+      if (dTo) dTo.value = '';
+      if (sInp) sInp.value = '';
+      if (tSel) tSel.value = 'all';
+      if (eSel) eSel.value = 'all';
+      renderFinanceOverviewSpreadsheet();
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const statusSel = e.target?.closest?.('select[data-gm-fin-status-id]');
+    if (statusSel && Array.isArray(window.finEntries)) {
+      const targetId = statusSel.getAttribute('data-gm-fin-status-id');
+      const found = window.finEntries.find(item => String(item?.id) === String(targetId));
+      if (found) {
+        found.status = statusSel.value;
+        if (typeof saveAll === 'function') saveAll();
+        if (typeof renderAll === 'function') renderAll();
+        else renderFinanceOverviewSpreadsheet();
+      }
+      return;
+    }
+
+    if (
+      e.target &&
+      (
+        e.target.id === 'gmFinPeriodPreset' ||
+        e.target.id === 'gmFinDateFrom' ||
+        e.target.id === 'gmFinDateTo' ||
+        e.target.id === 'gmFinTypeFilter' ||
+        e.target.id === 'gmFinExpiryFilter'
+      )
+    ) {
+      renderFinanceOverviewSpreadsheet();
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'gmFinSearchInput') {
+      renderFinanceOverviewSpreadsheet();
+    }
+  });
+
+  if (typeof window.renderAll === 'function' && !window.__gmFinWrappedRenderAll) {
+    window.__gmFinWrappedRenderAll = true;
+    const prevRenderAll = window.renderAll;
+    window.renderAll = function (...args) {
+      const res = prevRenderAll.apply(this, args);
+      renderFinanceOverviewSpreadsheet();
+      return res;
+    };
+  }
+
+  const observer = new MutationObserver(() => {
+    const sec = getFinanceSection();
+    if (sec && document.body.contains(sec)) {
+      renderFinanceOverviewSpreadsheet();
+    }
+  });
+
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+    renderFinanceOverviewSpreadsheet();
+  }
+})();
