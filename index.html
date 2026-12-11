@@ -770,7 +770,7 @@
         </div>
       </section>
 
-      <!-- 13. FINANCEIRO -->
+    <!-- 13. FINANCEIRO -->
       <section id="financeiro" class="content-section">
         <!-- PARTE 1: VISÃO GERAL & EXTRATO -->
         <div id="gmFinanceOverviewPart" data-finance-part="overview">
@@ -781,16 +781,22 @@
             <div class="metric-card"><span class="metric-label">Lucro Líquido</span><strong class="metric-value" id="finMetricNetProfit">R$ 0,00</strong></div>
           </div>
 
-          <div style="display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.85rem;">
-            <button type="button" class="btn-primary" id="gmBtnOpenFinanceAddModal">
-              <i class="ph ph-plus"></i> Adicionar Item
-            </button>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.85rem;">
+            <div id="finOverviewDueSummary" style="font-size:0.78rem; color:var(--text-muted);"></div>
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <button type="button" class="btn-sm btn-green" onclick="sendFinanceDueSummaryWhatsApp()">
+                <i class="ph ph-whatsapp-logo"></i> Notificar Equipe (WhatsApp)
+              </button>
+              <button type="button" class="btn-primary" id="gmBtnOpenFinanceAddModal">
+                <i class="ph ph-plus"></i> Adicionar Item
+              </button>
+            </div>
           </div>
 
           <div class="card-box">
             <div class="table-responsive">
               <table class="data-table">
-                <thead><tr><th>Cód.</th><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Status</th><th>Obs.</th></tr></thead>
+                <thead><tr><th>Cód.</th><th>Data</th><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Status</th><th>Obs.</th></tr></thead>
                 <tbody id="tableFinEntries"></tbody>
               </table>
             </div>
@@ -799,6 +805,13 @@
 
         <!-- PARTE 2: CONTROLE FINANCEIRO (INDEPENDENTE) -->
         <div id="gmFinanceControlSubtab" data-finance-part="control" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+            <div id="finControlUpcomingAlertBox" style="font-size:0.8rem; color:var(--text-main);"></div>
+            <button type="button" class="btn-sm btn-green" onclick="sendFinanceDueSummaryWhatsApp()">
+              <i class="ph ph-whatsapp-logo"></i> Enviar Lembrete à Equipe
+            </button>
+          </div>
+
           <div class="metrics-grid" style="margin-bottom:0.9rem;">
             <div class="metric-card">
               <span class="metric-label">Custos Fixos (Mensal)</span>
@@ -837,6 +850,7 @@
                     <th>Descrição</th>
                     <th>Categoria</th>
                     <th>Vencimento</th>
+                    <th>Alerta</th>
                     <th>Status</th>
                     <th>Valor</th>
                     <th>Ações</th>
@@ -859,9 +873,10 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Data</th>
+                    <th>Vencimento</th>
                     <th>Descrição / Canal</th>
                     <th>Categoria</th>
+                    <th>Alerta</th>
                     <th>Status</th>
                     <th>Valor</th>
                     <th>Ações</th>
@@ -886,7 +901,8 @@
                   <tr>
                     <th>Item de Controle</th>
                     <th>Tipo / Finalidade</th>
-                    <th>Referência</th>
+                    <th>Vencimento</th>
+                    <th>Alerta</th>
                     <th>Status</th>
                     <th>Valor</th>
                     <th>Ações</th>
@@ -950,7 +966,6 @@
           </div>
         </div>
       </section>
-
       <!-- 14. CONFIGURAÇÕES (INCLUI GERENCIAMENTO DE LOGINS APENAS AQUI) -->
       <section id="configuracoes" class="content-section">
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:1rem; margin-bottom:1rem;">
@@ -1456,7 +1471,7 @@
     </div>
   </div>
 
-  <!-- MODAL ADICIONAR ITEM FINANCEIRO (EXTRATO) -->
+<!-- MODAL ADICIONAR ITEM FINANCEIRO (EXTRATO) -->
   <div class="modal-overlay" id="gmFinanceAddModalOverlay">
     <div class="modal-container modal-sm">
       <div class="modal-header">
@@ -1464,44 +1479,91 @@
         <button type="button" class="btn-close-modal" id="btnCloseGmFinanceAddModal">&times;</button>
       </div>
       <form id="formGmFinanceAdd" class="modal-body">
-        <div class="form-group">
-          <label for="gmFinType">Tipo:</label>
-          <select id="gmFinType">
-            <option value="Despesa">Despesa</option>
-            <option value="Receita">Receita</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="gmFinDesc">Descrição:</label>
-          <input type="text" id="gmFinDesc" placeholder="Ex.: Frascos decant 5ml, Frete, Embalagem..." required />
-        </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
           <div class="form-group">
-            <label for="gmFinCategory">Categoria:</label>
-            <input type="text" id="gmFinCategory" placeholder="Ex.: Embalagens, Operacional" />
-          </div>
-          <div class="form-group">
-            <label for="gmFinAmount">Valor (R$):</label>
-            <input type="number" id="gmFinAmount" step="0.01" min="0" required />
-          </div>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-          <div class="form-group">
-            <label for="gmFinDate">Data:</label>
-            <input type="date" id="gmFinDate" required />
+            <label for="gmFinType">Tipo:</label>
+            <select id="gmFinType">
+              <option value="Despesa">Despesa</option>
+              <option value="Receita">Receita</option>
+            </select>
           </div>
           <div class="form-group">
             <label for="gmFinStatus">Status:</label>
             <select id="gmFinStatus">
+              <option value="Pendente" selected>Pendente</option>
               <option value="Pago">Pago</option>
-              <option value="Pendente">Pendente</option>
+              <option value="Agendado">Agendado</option>
             </select>
           </div>
         </div>
+
         <div class="form-group">
-          <label for="gmFinNotes">Observação:</label>
+          <label for="gmFinDesc">Descrição / Lançamento:</label>
+          <input type="text" id="gmFinDesc" placeholder="Ex.: Salário Funcionário X, Frascos decant 5ml..." required />
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="gmFinCategory">Categoria:</label>
+            <input type="text" id="gmFinCategory" placeholder="Ex.: Folha, Embalagens, Operacional" />
+          </div>
+          <div class="form-group">
+            <label for="gmFinRecipient">Favorecido / Responsável:</label>
+            <input type="text" id="gmFinRecipient" placeholder="Ex.: Funcionário X ou Fornecedor" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="gmFinAmount">Valor (R$):</label>
+            <input type="number" id="gmFinAmount" step="0.01" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="gmFinPayMethod">Forma / Conta:</label>
+            <select id="gmFinPayMethod">
+              <option value="Pix">Pix</option>
+              <option value="Transferência / TED">Transferência / TED</option>
+              <option value="Cartão de Crédito">Cartão de Crédito</option>
+              <option value="Cartão de Débito">Cartão de Débito</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Boleto">Boleto</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="gmFinDate">Lançamento:</label>
+            <input type="date" id="gmFinDate" required />
+          </div>
+          <div class="form-group">
+            <label for="gmFinDueDate">Vencimento:</label>
+            <input type="date" id="gmFinDueDate" />
+          </div>
+          <div class="form-group">
+            <label for="gmFinAlertDays">Avisar antes:</label>
+            <select id="gmFinAlertDays">
+              <option value="1">1 dia</option>
+              <option value="3" selected>3 dias</option>
+              <option value="5">5 dias</option>
+              <option value="7">7 dias</option>
+              <option value="10">10 dias</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:0.15rem;">
+          <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.78rem; cursor:pointer;">
+            <input type="checkbox" id="gmFinRecurringMonthly" />
+            Repetir automaticamente todo mês no dia do vencimento
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label for="gmFinNotes">Observação / Chave Pix / Ref.:</label>
           <input type="text" id="gmFinNotes" placeholder="Opcional..." />
         </div>
+
         <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
           <button type="button" class="btn-sm" id="btnCancelGmFinanceAddModal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar Lançamento</button>
@@ -1520,34 +1582,71 @@
       <form id="formFinanceControl" class="modal-body">
         <input type="hidden" id="finCtrlEditId" />
         <input type="hidden" id="finCtrlKind" value="Custo Fixo" />
+
         <div class="form-group">
-          <label for="finCtrlDesc">Descrição / Nome:</label>
-          <input type="text" id="finCtrlDesc" required />
+          <label for="finCtrlDesc">Descrição / Nome do Custo:</label>
+          <input type="text" id="finCtrlDesc" placeholder="Ex.: Salário Funcionário X" required />
         </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
           <div class="form-group">
             <label for="finCtrlCategory">Categoria / Finalidade:</label>
-            <input type="text" id="finCtrlCategory" placeholder="Ex.: Aluguel, Embalagem, Reserva" />
+            <input type="text" id="finCtrlCategory" placeholder="Ex.: Folha, Aluguel, Reserva" />
           </div>
           <div class="form-group">
-            <label for="finCtrlRefDate">Vencimento / Data / Ref.:</label>
-            <input type="text" id="finCtrlRefDate" placeholder="Ex.: Dia 10 ou 2026-12-15" />
+            <label for="finCtrlRecipient">Favorecido / Beneficiário:</label>
+            <input type="text" id="finCtrlRecipient" placeholder="Ex.: Nome do funcionário ou empresa" />
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem;">
           <div class="form-group">
             <label for="finCtrlAmount">Valor (R$):</label>
             <input type="number" id="finCtrlAmount" step="0.01" min="0" required />
           </div>
           <div class="form-group">
-            <label for="finCtrlStatus">Status:</label>
-            <select id="finCtrlStatus">
-              <option value="Ativo">Ativo</option>
-              <option value="Pago">Pago</option>
-              <option value="Pendente">Pendente</option>
+            <label for="finCtrlRefDate">Vencimento:</label>
+            <input type="date" id="finCtrlRefDate" required />
+          </div>
+          <div class="form-group">
+            <label for="finCtrlAlertDays">Avisar antes:</label>
+            <select id="finCtrlAlertDays">
+              <option value="1">1 dia</option>
+              <option value="3" selected>3 dias</option>
+              <option value="5">5 dias</option>
+              <option value="7">7 dias</option>
+              <option value="10">10 dias</option>
             </select>
           </div>
         </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finCtrlStatus">Status:</label>
+            <select id="finCtrlStatus">
+              <option value="Pendente" selected>Pendente</option>
+              <option value="Pago">Pago</option>
+              <option value="Ativo">Ativo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="finCtrlNotifyPhone">WhatsApp p/ Lembrete:</label>
+            <input type="text" id="finCtrlNotifyPhone" placeholder="(11) 99999-9999" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:0.15rem;">
+          <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.78rem; cursor:pointer;">
+            <input type="checkbox" id="finCtrlRecurringMonthly" checked />
+            Repetir automaticamente todo mês no mesmo dia (ex.: Salários dia 05)
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label for="finCtrlNotes">Observações / Dados de Pagamento:</label>
+          <input type="text" id="finCtrlNotes" placeholder="Ex.: Chave Pix, banco, observação da equipe..." />
+        </div>
+
         <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
           <button type="button" class="btn-sm" id="btnCancelFinanceControlModal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar</button>
@@ -1565,22 +1664,39 @@
       </div>
       <form id="formFinanceSupplier" class="modal-body">
         <input type="hidden" id="finSupEditId" />
+
         <div class="form-group">
           <label for="finSupName">Nome do Fornecedor:</label>
-          <input type="text" id="finSupName" required />
+          <input type="text" id="finSupName" placeholder="Ex.: Distribuidora Árabe / Vidros" required />
         </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finSupCategory">Categoria:</label>
+            <input type="text" id="finSupCategory" placeholder="Ex.: Perfumes Árabes, Decants, Nicho" />
+          </div>
+          <div class="form-group">
+            <label for="finSupContact">Contato / WhatsApp:</label>
+            <input type="text" id="finSupContact" placeholder="(11) 99999-9999" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finSupPaymentKey">Chave Pix / Pagamento:</label>
+            <input type="text" id="finSupPaymentKey" placeholder="CNPJ, e-mail, Pix ou conta" />
+          </div>
+          <div class="form-group">
+            <label for="finSupLeadTime">Prazo / Condição:</label>
+            <input type="text" id="finSupLeadTime" placeholder="Ex.: Envio 24h, 30 dias" />
+          </div>
+        </div>
+
         <div class="form-group">
-          <label for="finSupCategory">Categoria:</label>
-          <input type="text" id="finSupCategory" placeholder="Ex.: Perfumes Árabes, Vidros Decant, Nicho" />
+          <label for="finSupNotes">Observações:</label>
+          <input type="text" id="finSupNotes" placeholder="Pedido mínimo, frete, descontos..." />
         </div>
-        <div class="form-group">
-          <label for="finSupContact">Contato / WhatsApp:</label>
-          <input type="text" id="finSupContact" placeholder="(11) 99999-9999" />
-        </div>
-        <div class="form-group">
-          <label for="finSupNotes">Prazo / Observações:</label>
-          <input type="text" id="finSupNotes" placeholder="Ex.: Envio em 24h, pedido mínimo..." />
-        </div>
+
         <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
           <button type="button" class="btn-sm" id="btnCancelFinanceSupplierModal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar Fornecedor</button>
@@ -1598,28 +1714,53 @@
       </div>
       <form id="formFinanceItemCost" class="modal-body">
         <input type="hidden" id="finItemCostEditId" />
+
         <div class="form-group">
           <label for="finItemCostProductSelect">Produto do Estoque (opcional):</label>
           <select id="finItemCostProductSelect"></select>
         </div>
+
         <div class="form-group">
           <label for="finItemCostName">Nome do Item / Insumo:</label>
-          <input type="text" id="finItemCostName" required />
+          <input type="text" id="finItemCostName" placeholder="Ex.: Frasco Decant 5ml, Essência..." required />
         </div>
-        <div class="form-group">
-          <label for="finItemCostSupplier">Fornecedor:</label>
-          <select id="finItemCostSupplier"></select>
-        </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
           <div class="form-group">
-            <label for="finItemCostValue">Custo Unitário (R$):</label>
-            <input type="number" id="finItemCostValue" step="0.01" min="0" required />
+            <label for="finItemCostSupplier">Fornecedor:</label>
+            <select id="finItemCostSupplier"></select>
+          </div>
+          <div class="form-group">
+            <label for="finItemCostUnit">Unidade / Medida:</label>
+            <input type="text" id="finItemCostUnit" placeholder="Ex.: unid., 100ml, 5ml, caixa" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finItemCostQty">Qtd. / Lote:</label>
+            <input type="number" id="finItemCostQty" step="0.01" min="0.01" value="1" oninput="updateFinanceItemCostPreview()" />
+          </div>
+          <div class="form-group">
+            <label for="finItemCostValue">Custo Unit. (R$):</label>
+            <input type="number" id="finItemCostValue" step="0.01" min="0" required oninput="updateFinanceItemCostPreview()" />
           </div>
           <div class="form-group">
             <label for="finItemCostDate">Data:</label>
             <input type="date" id="finItemCostDate" />
           </div>
         </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0.6rem; border-radius:6px; background:rgba(255,255,255,0.03); border:1px solid var(--border); font-size:0.78rem; margin-bottom:0.5rem;">
+          <span style="color:var(--text-muted);">Custo Total Estimado:</span>
+          <strong id="finItemCostTotalPreview" style="color:var(--success);">R$ 0,00</strong>
+        </div>
+
+        <div class="form-group">
+          <label for="finItemCostNotes">Observação / Batch:</label>
+          <input type="text" id="finItemCostNotes" placeholder="Opcional..." />
+        </div>
+
         <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
           <button type="button" class="btn-sm" id="btnCancelFinanceItemCostModal">Cancelar</button>
           <button type="submit" class="btn-primary">Salvar Custo</button>
@@ -1627,7 +1768,6 @@
       </form>
     </div>
   </div>
-
   <!-- MODAL GENÉRICO (RECIBO / CAIXA) -->
   <div class="modal-overlay" id="cashToolModalOverlay">
     <div class="modal-container modal-sm">
