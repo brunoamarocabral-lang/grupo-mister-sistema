@@ -2626,56 +2626,78 @@ function initNuvemshopImportModule() {
     }
   });
 
-  btnConfirm?.addEventListener('click', () => {
-    if (parsedNuvemItems.length === 0) return;
+ btnConfirm?.addEventListener('click', async () => {
+  if (!Array.isArray(parsedNuvemItems) || parsedNuvemItems.length === 0) return;
 
-    parsedNuvemItems.forEach(item => {
-      const meta = extractVolumeAndExpiryFromText(`${item.name} ${item.imei || ''} ${item.expiry || ''}`);
-      const category = item.category || detectCategoryFromNuvemData('', item.name, item.battery || meta.battery);
-      const isDecant = category === 'Decant';
-      const detectedBattery = item.battery || meta.battery || (isDecant ? 'Decant Vidro' : 'Frasco');
-      const detectedExpiry = item.expiry || meta.expiry || '';
+  parsedNuvemItems.forEach((item, idx) => {
+    const meta = typeof extractVolumeAndExpiryFromText === 'function'
+      ? extractVolumeAndExpiryFromText(`${item.name} ${item.imei || ''} ${item.expiry || ''}`)
+      : { battery: '', expiry: '' };
+    const category = item.category || (typeof detectCategoryFromNuvemData === 'function'
+      ? detectCategoryFromNuvemData('', item.name, item.battery || meta.battery)
+      : 'Perfume');
+    const isDecant = category === 'Decant';
+    const detectedBattery = item.battery || meta.battery || (isDecant ? 'Decant Vidro' : 'Frasco');
+    const detectedExpiry = item.expiry || meta.expiry || '';
+    const itemPrice = Number(item.price) || 0;
+    const itemCost = Number(item.cost) || 0;
+    const itemQty = Math.max(0, parseInt(item.qty, 10) || 0);
 
-      const existing = products.find(p => p.name.toLowerCase() === item.name.toLowerCase());
-      if (existing) {
-        existing.qty = item.qty;
-        existing.price = item.price || existing.price;
-        if (category) existing.condition = category;
-        if (item.cost !== undefined && item.cost !== null && Number(item.cost) > 0) {
-          existing.cost = item.cost;
-        }
-        if (item.supplier && !existing.supplier) {
-          existing.supplier = item.supplier;
-        }
-        if (detectedBattery && (!existing.battery || existing.battery === 'Frasco' || existing.battery === 'Decant')) {
-          existing.battery = detectedBattery;
-        }
-        if (detectedExpiry && !existing.expiry) {
-          existing.expiry = detectedExpiry;
-        }
-      } else {
-        products.unshift({
-          id: 'PRD-' + String(products.length + 1).padStart(3, '0'),
-          name: item.name,
-          supplier: item.supplier || 'Nuvemshop',
-          imei: item.imei || ('NUV-' + Math.floor(1000 + Math.random() * 9000)),
-          expiry: detectedExpiry,
-          condition: category,
-          battery: detectedBattery,
-          cost: item.cost || 0,
-          price: item.price || 0,
-          qty: item.qty || 0,
-          nuvemId: '',
-          nuvemVarId: ''
-        });
+    const existing = products.find(p => String(p.name || '').trim().toLowerCase() === String(item.name || '').trim().toLowerCase());
+    if (existing) {
+      existing.qty = itemQty;
+      if (itemPrice > 0) existing.price = itemPrice;
+      if (category) existing.condition = category;
+      if (itemCost > 0) existing.cost = itemCost;
+      if (item.supplier && !existing.supplier) existing.supplier = item.supplier;
+      if (detectedBattery && (!existing.battery || existing.battery === 'Frasco' || existing.battery === 'Decant')) {
+        existing.battery = detectedBattery;
       }
-    });
+      if (detectedExpiry && !existing.expiry) existing.expiry = detectedExpiry;
+    } else {
+      const uniqueCode = 'PRD-' + String(Date.now()).slice(-5) + '-' + String(idx + 1).padStart(2, '0');
+      products.unshift({
+        id: uniqueCode,
+        name: String(item.name || '').trim(),
+        supplier: item.supplier || 'Nuvemshop',
+        imei: item.imei || ('NUV-' + Math.floor(1000 + Math.random() * 9000)),
+        expiry: detectedExpiry,
+        condition: category,
+        battery: detectedBattery,
+        cost: itemCost,
+        price: itemPrice,
+        qty: itemQty,
+        nuvemId: '',
+        nuvemVarId: ''
+      });
+    }
 
-    saveAll();
-    renderAll();
-    overlay?.classList.remove('active');
-    showToast(`${parsedNuvemItems.length} produto(s) importados com categorias automáticas!`);
-  });
+  if (typeof persistLocalOnly === 'function') {
+    persistLocalOnly();
+  }
+  if (window.CloudSyncEngine && typeof CloudSyncEngine.pushState === 'function') {
+    await CloudSyncEngine.pushState({
+      products,
+      clients,
+      sales,
+      warranties,
+      quotes,
+      finEntries
+    });
+  }
+
+  const totalImported = parsedNuvemItems.length;
+  parsedNuvemItems = [];
+  if (fileInput) fileInput.value = '';
+  if (btnConfirm) btnConfirm.disabled = true;
+  if (overlay) {
+    overlay.classList.remove('active');
+    overlay.style.display = 'none';
+  }
+
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof showToast === 'function') showToast(`${totalImported} produto(s) importados e salvos no estoque!`);
+});
 }
 
 function parseNuvemshopCsv(csvText) {
@@ -3508,36 +3530,157 @@ function syncSalesToFinanceEntries() {
   if (!Array.isArray(finEntries)) finEntries = [];
   if (!Array.isArray(sales)) return;
 
+  const activeSaleIds = new Set(sales.map(s => String(s.id)));
+  finEntries = finEntries.filter(f => !f.isAutoSale || activeSaleIds.has(String(f.autoSaleId)));
+
   sales.forEach(s => {
     if (!s || !s.id) return;
     const autoId = `AUTO_SALE_${s.id}`;
     const existing = finEntries.find(f => f.id === autoId || String(f.autoSaleId || '') === String(s.id));
-    const totalNum = Number(s.total || 0);
+    const totalNum = parseFloat(String(s.total ?? 0).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0;
     const channel = s.type === 'Online / Nuvemshop' ? 'Online / Nuvemshop' : 'Venda Presencial';
 
     if (existing) {
       existing.amount = totalNum;
+      existing.valor = totalNum;
+      existing.type = 'Receita';
+      existing.tipo = 'entrada';
       existing.description = `Venda #${s.id} - ${s.client || 'CONSUMIDOR BALCÃO'}`;
+      existing.descricao = existing.description;
       existing.channel = channel;
       existing.seller = s.seller || existing.seller || 'ADMIN';
       existing.date = s.date || existing.date;
+      existing.data = existing.date;
     } else {
       finEntries.push({
         id: autoId,
         autoSaleId: String(s.id),
         type: 'Receita',
+        tipo: 'entrada',
         status: 'Pago',
         category: 'Vendas',
+        categoria: 'Vendas',
         channel,
         supplier: '',
         seller: s.seller || 'ADMIN',
         description: `Venda #${s.id} - ${s.client || 'CONSUMIDOR BALCÃO'}`,
+        descricao: `Venda #${s.id} - ${s.client || 'CONSUMIDOR BALCÃO'}`,
         amount: totalNum,
-        date: s.date || getNowBrDateTime(),
+        valor: totalNum,
+        date: s.date || (typeof getNowBrDateTime === 'function' ? getNowBrDateTime() : new Date().toLocaleString('pt-BR')),
+        data: s.date || (typeof getNowBrDateTime === 'function' ? getNowBrDateTime() : new Date().toLocaleString('pt-BR')),
         isAutoSale: true
       });
     }
   });
+
+  window.__MR_EXTRATO_ITEMS__ = finEntries;
+}
+
+function renderFinance() {
+  const esc = typeof getFinanceSafeEsc === 'function'
+    ? getFinanceSafeEsc()
+    : (v => String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+  syncSalesToFinanceEntries();
+
+  const entries = Array.isArray(finEntries) ? finEntries : [];
+  const receitas = entries
+    .filter(f => String(f.type || f.tipo || '').toLowerCase().includes('receita') || String(f.tipo || '').toLowerCase().includes('entrada'))
+    .reduce((acc, f) => acc + (parseFloat(String(f.amount ?? f.valor ?? 0).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0), 0);
+
+  const despesas = entries
+    .filter(f => String(f.type || f.tipo || '').toLowerCase().includes('despesa') || String(f.tipo || '').toLowerCase().includes('saida') || String(f.tipo || '').toLowerCase().includes('saída'))
+    .reduce((acc, f) => acc + (parseFloat(String(f.amount ?? f.valor ?? 0).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0), 0);
+
+  const cmvEstimado = Array.isArray(sales)
+    ? sales.reduce((acc, s) => {
+        const items = Array.isArray(s.rawItems) ? s.rawItems : [];
+        const saleCmv = items.reduce((sumIt, it) => {
+          const prod = Array.isArray(products)
+            ? products.find(p =>
+                (it.productId && String(p.id) === String(it.productId)) ||
+                (it.name && String(p.name || '').toLowerCase() === String(it.name || '').toLowerCase())
+              )
+            : null;
+          const unitCost = Number(prod?.cost ?? it.cost ?? 0) || 0;
+          const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+          return sumIt + (unitCost * qty);
+        }, 0);
+        return acc + saleCmv;
+      }, 0)
+    : 0;
+
+  const lucroLiquido = receitas - despesas - cmvEstimado;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt('finMetricReceitas', fmtBRL(receitas));
+  setTxt('finMetricDespesas', fmtBRL(despesas));
+  setTxt('finMetricSaldo', fmtBRL(receitas - despesas));
+  setTxt('dashSaldoLiquido', fmtBRL(lucroLiquido));
+
+  setTxt('metric-faturamento', fmtBRL(receitas));
+  setTxt('metric-entradas', fmtBRL(receitas));
+  setTxt('metric-saidas', fmtBRL(despesas));
+  setTxt('metric-saldo', fmtBRL(lucroLiquido));
+  setTxt('metric-qtd-lancamentos', String(entries.length));
+
+  if (typeof window.atualizarVisaoGeralMR === 'function') {
+    window.atualizarVisaoGeralMR(entries);
+  }
+
+  const tbody = document.getElementById('tableFinanceEntries')
+    || document.getElementById('tableFinanceList')
+    || document.getElementById('mr-extrato-tbody');
+  if (!tbody) return;
+
+  const typeFilt = typeof finTypeFilter !== 'undefined' ? finTypeFilter : 'todos';
+  const statusFilt = typeof finStatusFilter !== 'undefined' ? finStatusFilter : 'todos';
+  const chanFilt = typeof finChannelFilter !== 'undefined' ? finChannelFilter : 'todos';
+  const suppFilt = typeof finSupplierFilter !== 'undefined' ? finSupplierFilter : 'todos';
+  const sellFilt = typeof finSellerFilter !== 'undefined' ? finSellerFilter : 'todos';
+
+  const filtered = entries.filter(f => {
+    const t = String(f.type || f.tipo || '').toLowerCase().includes('despesa') ? 'Despesa' : 'Receita';
+    const matchType = typeFilt === 'todos' || t === typeFilt;
+    const matchStatus = statusFilt === 'todos' || String(f.status || 'Pago') === statusFilt;
+    const matchChannel = chanFilt === 'todos' || String(f.channel || '') === chanFilt;
+    const matchSupplier = suppFilt === 'todos' || String(f.supplier || '') === suppFilt;
+    const matchSeller = sellFilt === 'todos' || String(f.seller || '') === sellFilt;
+    return matchType && matchStatus && matchChannel && matchSupplier && matchSeller;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1.1rem;">Nenhum lançamento financeiro encontrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.slice(0, 80).map(f => {
+    const isRec = !String(f.type || f.tipo || '').toLowerCase().includes('despesa');
+    const badgeCls = isRec ? 'badge-receita' : 'badge-despesa';
+    const valNum = parseFloat(String(f.amount ?? f.valor ?? 0).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0;
+    return `
+      <tr>
+        <td>${esc(f.date || f.data || '-')}</td>
+        <td><span class="badge-tag ${badgeCls}">${esc(isRec ? 'Receita' : 'Despesa')}</span></td>
+        <td>
+          <strong>${esc(f.description || f.descricao || '-')}</strong>
+          ${f.supplier ? `<div style="font-size:0.74rem; color:#9ca3af;">Fornecedor: ${esc(f.supplier)}</div>` : ''}
+        </td>
+        <td><span class="badge-tag badge-info">${esc(f.status || 'Pago')}</span></td>
+        <td><strong style="color:${isRec ? '#34d399' : '#f87171'};">${fmtBRL(valNum)}</strong></td>
+        <td>
+          ${f.isAutoSale
+            ? `<span style="color:#9ca3af; font-size:0.78rem;">Automático</span>`
+            : `<button type="button" class="btn-sm btn-danger" onclick="deleteFinanceEntryItem('${esc(f.id)}')">Excluir</button>`}
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function ensureFinanceModalOverlay() {
@@ -5214,19 +5357,105 @@ window.toggleClientActionMenu = function (event, cod) {
   }
 };
 
-function initClientsModule() {
-  ensureClientSearchCustomBar();
-  ensureClientFormAndViewModals();
+function extractNuvemshopClientsFromSales(salesList = [], currentClients = []) {
+  if (!Array.isArray(salesList) || !Array.isArray(currentClients)) return currentClients;
 
-  const btnNew = document.getElementById('btnOpenNewClientModal');
+  const existingNames = new Set(currentClients.map(c => String(c.name || '').trim().toUpperCase()));
+  const existingPhones = new Set(currentClients.map(c => normalizeDigits(c.phone)).filter(Boolean));
+  let nextIdx = currentClients.length + 1;
+
+  salesList.forEach(s => {
+    const isNuvem = s && (
+      String(s.type || '').toLowerCase().includes('nuvem') ||
+      String(s.channel || '').toLowerCase().includes('nuvem') ||
+      String(s.origin || '').toLowerCase().includes('nuvem')
+    );
+    if (!isNuvem) return;
+
+    const rawName = String(s.client || s.customerName || s.clientName || '').trim().toUpperCase();
+    if (!rawName || rawName === 'CONSUMIDOR BALCÃO' || rawName === 'CONSUMIDOR FINAL') return;
+
+    const rawPhone = String(s.phone || s.customerPhone || '').trim();
+    const phoneDigits = normalizeDigits(rawPhone);
+
+    const alreadyExists = existingNames.has(rawName) || (phoneDigits && existingPhones.has(phoneDigits));
+    if (alreadyExists) return;
+
+    const cod = 'CLI-NUV-' + String(nextIdx++).padStart(3, '0');
+    currentClients.unshift({
+      cod,
+      name: rawName,
+      cpf: String(s.cpf || s.customerCpf || '').trim(),
+      phone: rawPhone,
+      birthDate: '',
+      cep: String(s.cep || '').trim(),
+      street: String(s.street || '').trim(),
+      number: String(s.number || '').trim(),
+      complement: String(s.complement || '').trim(),
+      neighborhood: String(s.neighborhood || '').trim(),
+      city: String(s.city || '').trim(),
+      state: String(s.state || '').trim().toUpperCase(),
+      category: 'Online / Nuvemshop',
+      notes: `Importado automaticamente da Nuvemshop (Pedido #${s.id || '-'})`
+    });
+
+    existingNames.add(rawName);
+    if (phoneDigits) existingPhones.add(phoneDigits);
+  });
+
+  return currentClients;
+}
+
+window.openNewClientModal = function () {
+  if (typeof ensureClientFormAndViewModals === 'function') ensureClientFormAndViewModals();
+  const overlay = document.getElementById('clientFormModalOverlay');
+  if (!overlay) return;
+
+  const editCodEl = document.getElementById('clientEditCod');
+  const titleEl = document.getElementById('clientFormModalTitle');
+  const formEl = document.getElementById('formClientFull');
+  const ageEl = document.getElementById('clientFormAgePreview');
+  const addrEl = document.getElementById('clientFormAddressPreview');
+
+  if (editCodEl) editCodEl.value = '';
+  if (titleEl) titleEl.textContent = 'Cadastrar Cliente';
+  if (formEl) formEl.reset();
+  if (ageEl) ageEl.textContent = 'Data de nascimento não informada.';
+  if (addrEl) addrEl.innerHTML = 'Sem endereço preenchido.';
+
+  overlay.classList.add('active');
+  overlay.style.display = 'flex';
+
+  setTimeout(() => {
+    document.getElementById('clientFormName')?.focus();
+  }, 30);
+};
+
+function initClientsModule() {
+  if (typeof ensureClientSearchCustomBar === 'function') ensureClientSearchCustomBar();
+  if (typeof ensureClientFormAndViewModals === 'function') ensureClientFormAndViewModals();
+
+  const btnNew = document.getElementById('btnOpenNewClientModal')
+    || document.querySelector('[data-open-client-modal], #btnNewClient, #btnAddClient');
+
   if (btnNew && !btnNew.dataset.gmBound) {
     btnNew.dataset.gmBound = 'true';
     btnNew.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      openNewClientModal();
+      window.openNewClientModal();
     }, true);
   }
+
+  const closeFormModal = () => {
+    const ov = document.getElementById('clientFormModalOverlay');
+    if (ov) {
+      ov.classList.remove('active');
+      ov.style.display = 'none';
+    }
+  };
+  document.getElementById('btnCloseClientFormModal')?.addEventListener('click', closeFormModal);
+  document.getElementById('btnCancelClientFormModal')?.addEventListener('click', closeFormModal);
 
   const searchInp = document.getElementById('clientSearchInput');
   if (searchInp && !searchInp.dataset.gmBound) {
@@ -5239,6 +5468,72 @@ function initClientsModule() {
     catSel.dataset.gmBound = 'true';
     catSel.addEventListener('change', renderClients);
   }
+}
+
+function renderClients() {
+  if (typeof ensureClientSearchCustomBar === 'function') ensureClientSearchCustomBar();
+  const tbody = document.getElementById('tableClientsList');
+  if (!tbody) return;
+
+  clients = extractNuvemshopClientsFromSales(sales, clients);
+
+  const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
+  const term = rawTerm.toLowerCase();
+  const digitsTerm = normalizeDigits(rawTerm);
+  const cat = document.getElementById('clientCategoryFilter')?.value || 'todos';
+  const scope = typeof clientSearchScope !== 'undefined' ? clientSearchScope : 'all';
+
+  const filtered = clients.filter(c => {
+    const matchCat = cat === 'todos' || String(c.category || '').toLowerCase() === cat.toLowerCase();
+    if (!matchCat) return false;
+    if (!term) return true;
+
+    const nameMatch = String(c.name || '').toLowerCase().includes(term);
+    const cpfMatch = String(c.cpf || '').toLowerCase().includes(term);
+    const codMatch = String(c.cod || '').toLowerCase().includes(term);
+    const phoneMatch = Boolean(digitsTerm && normalizeDigits(c.phone).includes(digitsTerm))
+      || String(c.phone || '').toLowerCase().includes(term);
+
+    const clientOrders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+    const orderMatch = clientOrders.some(s =>
+      String(s.id || '').toLowerCase().includes(term)
+      || String(s.items || '').toLowerCase().includes(term)
+    );
+
+    if (scope === 'name') return nameMatch || cpfMatch || codMatch;
+    if (scope === 'phone') return phoneMatch;
+    if (scope === 'order') return orderMatch;
+    return nameMatch || cpfMatch || codMatch || phoneMatch || orderMatch;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1.2rem;">Nenhum cliente encontrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+    const clientOrders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+    const totalSpent = clientOrders.reduce((acc, s) => acc + Number(s.total || 0), 0);
+    const addr = typeof formatFullClientAddress === 'function' ? (formatFullClientAddress(c) || '—') : '—';
+    const catBadge = String(c.category || '').toLowerCase().includes('nuvem')
+      ? `<span class="badge-tag badge-nuvem">${c.category}</span>`
+      : `<span class="badge-tag badge-info">${c.category || 'Cliente Final'}</span>`;
+
+    return `
+      <tr>
+        <td><strong>${c.cod}</strong></td>
+        <td>
+          <strong>${c.name}</strong>
+          <div style="margin-top:0.2rem;">${catBadge}</div>
+        </td>
+        <td>${c.phone || '—'}</td>
+        <td style="max-width:240px;"><small>${addr}</small></td>
+        <td>${clientOrders.length} pedido(s)</td>
+        <td><strong style="color:#34d399;">${fmtBRL(totalSpent)}</strong></td>
+        <td style="white-space:nowrap;">${typeof renderClientActionButton === 'function' ? renderClientActionButton(c.cod) : `<button type="button" class="btn-sm btn-blue" onclick="openViewClientModal('${c.cod}')">Ver</button>`}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function renderClients() {
