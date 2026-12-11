@@ -2675,8 +2675,8 @@ btnConfirm?.addEventListener('click', async () => {
   if (typeof persistLocalOnly === 'function') {
     persistLocalOnly();
   }
-  if (window.CloudSyncEngine && typeof CloudSyncEngine.pushState === 'function') {
-    await CloudSyncEngine.pushState({
+ if (window.CloudSyncEngine && typeof CloudSyncEngine.pushState === 'function') {
+    CloudSyncEngine.pushState({
       products,
       clients,
       sales,
