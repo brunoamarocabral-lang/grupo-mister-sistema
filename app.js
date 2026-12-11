@@ -3806,68 +3806,6 @@ window.openFinanceSupplierModal = function (supplierId) {
   openFinanceModalByMode('supplier', supplierId);
 };
 
-function renderFinance() {
-  const esc = getFinanceSafeEsc();
-  syncSalesToFinanceEntries();
-
-  const entries = Array.isArray(finEntries) ? finEntries : [];
-  const receitas = entries
-    .filter(f => f.type === 'Receita')
-    .reduce((acc, f) => acc + Number(f.amount || 0), 0);
-  const despesas = entries
-    .filter(f => f.type === 'Despesa')
-    .reduce((acc, f) => acc + Number(f.amount || 0), 0);
-  const saldo = receitas - despesas;
-
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-  setTxt('finMetricReceitas', fmtBRL(receitas));
-  setTxt('finMetricDespesas', fmtBRL(despesas));
-  setTxt('finMetricSaldo', fmtBRL(saldo));
-  setTxt('dashSaldoLiquido', fmtBRL(saldo));
-
-  const tbody = document.getElementById('tableFinanceEntries') || document.getElementById('tableFinanceList');
-  if (!tbody) return;
-
-  const filtered = entries.filter(f => {
-    const matchType = finTypeFilter === 'todos' || f.type === finTypeFilter;
-    const matchStatus = finStatusFilter === 'todos' || f.status === finStatusFilter;
-    const matchChannel = finChannelFilter === 'todos' || f.channel === finChannelFilter;
-    const matchSupplier = finSupplierFilter === 'todos' || String(f.supplier || '') === finSupplierFilter;
-    const matchSeller = finSellerFilter === 'todos' || String(f.seller || '') === finSellerFilter;
-    return matchType && matchStatus && matchChannel && matchSupplier && matchSeller;
-  });
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1.1rem;">Nenhum lançamento financeiro encontrado.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = filtered.slice(0, 80).map(f => {
-    const isRec = f.type === 'Receita';
-    const badgeCls = isRec ? 'badge-receita' : 'badge-despesa';
-    return `
-      <tr>
-        <td>${esc(f.date || '-')}</td>
-        <td><span class="badge-tag ${badgeCls}">${esc(f.type || 'Receita')}</span></td>
-        <td>
-          <strong>${esc(f.description || '-')}</strong>
-          ${f.supplier ? `<div style="font-size:0.74rem; color:#9ca3af;">Fornecedor: ${esc(f.supplier)}</div>` : ''}
-        </td>
-        <td><span class="badge-tag badge-info">${esc(f.status || 'Pago')}</span></td>
-        <td><strong style="color:${isRec ? '#34d399' : '#f87171'};">${fmtBRL(f.amount || 0)}</strong></td>
-        <td>
-          ${f.isAutoSale
-            ? `<span style="color:#9ca3af; font-size:0.78rem;">Automático</span>`
-            : `<button type="button" class="btn-sm btn-danger" onclick="deleteFinanceEntryItem('${esc(f.id)}')">Excluir</button>`}
-        </td>
-      </tr>
-    `;
-  }).join('');
-}
-
 window.deleteFinanceEntryItem = function (id) {
   if (!confirm('Deseja excluir este lançamento financeiro?')) return;
   finEntries = finEntries.filter(f => String(f.id) !== String(id));
@@ -3882,29 +3820,48 @@ function initFinanceModule() {
   renderFinance();
 }
 
-const _originalLogoutBeforeLgpd = typeof logoutCurrentSession === 'function' ? logoutCurrentSession : null;
-logoutCurrentSession = function (showMsg = true) {
-  products = [];
-  clients = [];
-  sales = [];
-  warranties = [];
-  quotes = [];
-  cashMoves = [];
-  rmaList = [];
-  finEntries = [];
+(function wrapLogoutWithLgpdCleanup() {
+  const originalLogout = typeof window.logoutCurrentSession === 'function'
+    ? window.logoutCurrentSession
+    : (typeof logoutCurrentSession === 'function' ? logoutCurrentSession : null);
 
-  [
-    STORAGE_KEYS.PRODUCTS,
-    STORAGE_KEYS.CLIENTS,
-    STORAGE_KEYS.SALES,
-    STORAGE_KEYS.WARRANTIES,
-    STORAGE_KEYS.QUOTES,
-    STORAGE_KEYS.CASH_MOVES,
-    STORAGE_KEYS.RMA,
-    STORAGE_KEYS.FINANCE
-  ].forEach(key => {
-    if (key) localStorage.removeItem(key);
-  });
+  const lgpdLogout = function (showMsg = true) {
+    if (Array.isArray(products)) products = [];
+    if (Array.isArray(clients)) clients = [];
+    if (Array.isArray(sales)) sales = [];
+    if (Array.isArray(warranties)) warranties = [];
+    if (Array.isArray(quotes)) quotes = [];
+    if (Array.isArray(cashMoves)) cashMoves = [];
+    if (Array.isArray(rmaList)) rmaList = [];
+    if (Array.isArray(finEntries)) finEntries = [];
+
+    if (typeof STORAGE_KEYS === 'object' && STORAGE_KEYS) {
+      [
+        STORAGE_KEYS.PRODUCTS,
+        STORAGE_KEYS.CLIENTS,
+        STORAGE_KEYS.SALES,
+        STORAGE_KEYS.WARRANTIES,
+        STORAGE_KEYS.QUOTES,
+        STORAGE_KEYS.CASH_MOVES,
+        STORAGE_KEYS.RMA,
+        STORAGE_KEYS.FINANCE
+      ].forEach(key => {
+        if (key) localStorage.removeItem(key);
+      });
+    }
+
+    if (typeof originalLogout === 'function') {
+      return originalLogout.call(this, showMsg);
+    }
+  };
+
+  window.logoutCurrentSession = lgpdLogout;
+  try {
+    logoutCurrentSession = lgpdLogout;
+  } catch (_) {
+    // Ignora caso não seja reatribuível no escopo atual
+  }
+})();
 
   if (typeof _originalLogoutBeforeLgpd === 'function') {
     return _originalLogoutBeforeLgpd(showMsg);
@@ -3929,7 +3886,14 @@ function positionGithubMenu(menu, triggerEl) {
   menu.style.left = `${leftPos}px`;
   menu.style.top = `${topPos}px`;
 }
-
+if (typeof window.closeAllGithubActionMenus !== 'function') {
+  window.closeAllGithubActionMenus = function () {
+    document.querySelectorAll('.gm-gh-dropdown.open').forEach(menu => {
+      menu.classList.remove('open');
+    });
+  };
+}
+  
 window.toggleSaleGithubMenu = function (event, saleId) {
   event.stopPropagation();
   const menuId = `gmSaleMenu_${String(saleId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
