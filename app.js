@@ -2626,7 +2626,7 @@ function initNuvemshopImportModule() {
     }
   });
 
- btnConfirm?.addEventListener('click', async () => {
+btnConfirm?.addEventListener('click', async () => {
   if (!Array.isArray(parsedNuvemItems) || parsedNuvemItems.length === 0) return;
 
   parsedNuvemItems.forEach((item, idx) => {
