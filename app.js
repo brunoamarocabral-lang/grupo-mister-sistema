@@ -2673,11 +2673,17 @@ btnConfirm?.addEventListener('click', async () => {
     }
   });
 
-  if (typeof persistLocalOnly === 'function') {
+ if (typeof persistLocalOnly === 'function') {
     persistLocalOnly();
   }
 
-  if (typeof persistLocalOnly === 'function') {
+  if (window.CloudSyncEngine && typeof CloudSyncEngine.pushState === 'function') {
+    CloudSyncEngine.pushState({
+      products,
+      clients,
+      sales,
+      warranties,
+      quotes,
       finEntries
     });
   }
@@ -2694,7 +2700,6 @@ btnConfirm?.addEventListener('click', async () => {
   if (typeof renderAll === 'function') renderAll();
   if (typeof showToast === 'function') showToast(`${totalImported} produto(s) importados e salvos no estoque!`);
 });
-}
 
 function parseNuvemshopCsv(csvText) {
   const rows = parseCsvMatrixRfc4180(csvText);
