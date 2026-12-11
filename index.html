@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GRUPO MISTER — Sistema PDV &amp; Gestão Perfumaria</title>
-  <link rel="icon" type="image/jpeg" href="logo-grupo-mister.png" />
+  <link rel="icon" type="image/png" href="logo-grupo-mister.png" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1003,6 +1003,7 @@
               <label><input type="checkbox" class="acc-perm-chk" value="trocas" checked /> Trocas</label>
               <label><input type="checkbox" class="acc-perm-chk" value="etiquetas" /> Etiquetas</label>
               <label><input type="checkbox" class="acc-perm-chk" value="recompra" /> Recompra</label>
+              <label><input type="checkbox" class="acc-perm-chk" value="ferramentas" /> Simuladores</label>
               <label><input type="checkbox" class="acc-perm-chk" value="orcamentos" /> Orçamentos</label>
               <label><input type="checkbox" class="acc-perm-chk" value="financeiro" /> Financeiro</label>
             </div>
@@ -1452,6 +1453,178 @@
         <button type="button" class="btn-sm" id="btnCancelNuvemImport">Cancelar</button>
         <button type="button" class="btn-primary" id="btnConfirmNuvemImport" disabled>Importar para Estoque</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADICIONAR ITEM FINANCEIRO (EXTRATO) -->
+  <div class="modal-overlay" id="gmFinanceAddModalOverlay">
+    <div class="modal-container modal-sm">
+      <div class="modal-header">
+        <div class="modal-tab"><i class="ph ph-receipt"></i> Novo Lançamento Financeiro</div>
+        <button type="button" class="btn-close-modal" id="btnCloseGmFinanceAddModal">&times;</button>
+      </div>
+      <form id="formGmFinanceAdd" class="modal-body">
+        <div class="form-group">
+          <label for="gmFinType">Tipo:</label>
+          <select id="gmFinType">
+            <option value="Despesa">Despesa</option>
+            <option value="Receita">Receita</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="gmFinDesc">Descrição:</label>
+          <input type="text" id="gmFinDesc" placeholder="Ex.: Frascos decant 5ml, Frete, Embalagem..." required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="gmFinCategory">Categoria:</label>
+            <input type="text" id="gmFinCategory" placeholder="Ex.: Embalagens, Operacional" />
+          </div>
+          <div class="form-group">
+            <label for="gmFinAmount">Valor (R$):</label>
+            <input type="number" id="gmFinAmount" step="0.01" min="0" required />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="gmFinDate">Data:</label>
+            <input type="date" id="gmFinDate" required />
+          </div>
+          <div class="form-group">
+            <label for="gmFinStatus">Status:</label>
+            <select id="gmFinStatus">
+              <option value="Pago">Pago</option>
+              <option value="Pendente">Pendente</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="gmFinNotes">Observação:</label>
+          <input type="text" id="gmFinNotes" placeholder="Opcional..." />
+        </div>
+        <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
+          <button type="button" class="btn-sm" id="btnCancelGmFinanceAddModal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CONTROLE FINANCEIRO (CUSTO FIXO / VARIÁVEL / ITEM DE CONTROLE) -->
+  <div class="modal-overlay" id="financeControlModalOverlay">
+    <div class="modal-container modal-sm">
+      <div class="modal-header">
+        <div class="modal-tab" id="financeControlModalTitle"><i class="ph ph-sliders-horizontal"></i> Controle Financeiro</div>
+        <button type="button" class="btn-close-modal" id="btnCloseFinanceControlModal">&times;</button>
+      </div>
+      <form id="formFinanceControl" class="modal-body">
+        <input type="hidden" id="finCtrlEditId" />
+        <input type="hidden" id="finCtrlKind" value="Custo Fixo" />
+        <div class="form-group">
+          <label for="finCtrlDesc">Descrição / Nome:</label>
+          <input type="text" id="finCtrlDesc" required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finCtrlCategory">Categoria / Finalidade:</label>
+            <input type="text" id="finCtrlCategory" placeholder="Ex.: Aluguel, Embalagem, Reserva" />
+          </div>
+          <div class="form-group">
+            <label for="finCtrlRefDate">Vencimento / Data / Ref.:</label>
+            <input type="text" id="finCtrlRefDate" placeholder="Ex.: Dia 10 ou 2026-12-15" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finCtrlAmount">Valor (R$):</label>
+            <input type="number" id="finCtrlAmount" step="0.01" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="finCtrlStatus">Status:</label>
+            <select id="finCtrlStatus">
+              <option value="Ativo">Ativo</option>
+              <option value="Pago">Pago</option>
+              <option value="Pendente">Pendente</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
+          <button type="button" class="btn-sm" id="btnCancelFinanceControlModal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL FORNECEDOR FINANCEIRO -->
+  <div class="modal-overlay" id="financeSupplierModalOverlay">
+    <div class="modal-container modal-sm">
+      <div class="modal-header">
+        <div class="modal-tab"><i class="ph ph-buildings"></i> Fornecedor</div>
+        <button type="button" class="btn-close-modal" id="btnCloseFinanceSupplierModal">&times;</button>
+      </div>
+      <form id="formFinanceSupplier" class="modal-body">
+        <input type="hidden" id="finSupEditId" />
+        <div class="form-group">
+          <label for="finSupName">Nome do Fornecedor:</label>
+          <input type="text" id="finSupName" required />
+        </div>
+        <div class="form-group">
+          <label for="finSupCategory">Categoria:</label>
+          <input type="text" id="finSupCategory" placeholder="Ex.: Perfumes Árabes, Vidros Decant, Nicho" />
+        </div>
+        <div class="form-group">
+          <label for="finSupContact">Contato / WhatsApp:</label>
+          <input type="text" id="finSupContact" placeholder="(11) 99999-9999" />
+        </div>
+        <div class="form-group">
+          <label for="finSupNotes">Prazo / Observações:</label>
+          <input type="text" id="finSupNotes" placeholder="Ex.: Envio em 24h, pedido mínimo..." />
+        </div>
+        <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
+          <button type="button" class="btn-sm" id="btnCancelFinanceSupplierModal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Fornecedor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CUSTO POR ITEM / FORNECEDOR -->
+  <div class="modal-overlay" id="financeItemCostModalOverlay">
+    <div class="modal-container modal-sm">
+      <div class="modal-header">
+        <div class="modal-tab"><i class="ph ph-tag"></i> Custo por Item e Fornecedor</div>
+        <button type="button" class="btn-close-modal" id="btnCloseFinanceItemCostModal">&times;</button>
+      </div>
+      <form id="formFinanceItemCost" class="modal-body">
+        <input type="hidden" id="finItemCostEditId" />
+        <div class="form-group">
+          <label for="finItemCostProductSelect">Produto do Estoque (opcional):</label>
+          <select id="finItemCostProductSelect"></select>
+        </div>
+        <div class="form-group">
+          <label for="finItemCostName">Nome do Item / Insumo:</label>
+          <input type="text" id="finItemCostName" required />
+        </div>
+        <div class="form-group">
+          <label for="finItemCostSupplier">Fornecedor:</label>
+          <select id="finItemCostSupplier"></select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+          <div class="form-group">
+            <label for="finItemCostValue">Custo Unitário (R$):</label>
+            <input type="number" id="finItemCostValue" step="0.01" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="finItemCostDate">Data:</label>
+            <input type="date" id="finItemCostDate" />
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:0.75rem 0 0 0; gap:0.5rem;">
+          <button type="button" class="btn-sm" id="btnCancelFinanceItemCostModal">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar Custo</button>
+        </div>
+      </form>
     </div>
   </div>
 
