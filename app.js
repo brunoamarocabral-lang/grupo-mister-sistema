@@ -6136,3 +6136,892 @@ window.sendSaleToMelhorEnvio = async function (saleId) {
     atualizarVisaoGeralMR();
   }
 })();
+// =========================================================================
+// MÓDULO FINANCEIRO, VENCIMENTOS E NOTIFICAÇÕES — GRUPO MISTER
+// =========================================================================
+
+const GM_FIN_KEYS = {
+  entries: 'gm_finance_entries',
+  control: 'gm_finance_control_items',
+  suppliers: 'gm_finance_suppliers',
+  itemCosts: 'gm_finance_item_costs'
+};
+
+function gmReadJson(key, fallback = []) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function gmWriteJson(key, data) {
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+function gmFormatCurrency(val) {
+  return Number(val || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  });
+}
+
+function gmFormatDateBr(isoDate) {
+  if (!isoDate) return '—';
+  const str = String(isoDate).trim();
+  const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  return str;
+}
+
+function gmTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function gmNextMonthIso(isoDateStr) {
+  if (!isoDateStr) return '';
+  const parts = String(isoDateStr).split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return '';
+  const [year, monthIndex, day] = [parts[0], parts[1], parts[2]];
+  // monthIndex é 1..12; em JS Date(year, monthIndex, 0) seria fim do mês atual,
+  // então Date(year, monthIndex, day) já avança 1 mês e ajusta dias como 31 -> fev
+  const candidate = new Date(year, monthIndex, day);
+  const targetMonth = (monthIndex % 12); // 0..11 do mês seguinte
+  if (candidate.getMonth() !== targetMonth) {
+    // Ex.: 31 de jan -> 28/29 de fev
+    const lastDayNextMonth = new Date(year, monthIndex + 1, 0);
+    return `${lastDayNextMonth.getFullYear()}-${String(lastDayNextMonth.getMonth() + 1).padStart(2, '0')}-${String(lastDayNextMonth.getDate()).padStart(2, '0')}`;
+  }
+  return `${candidate.getFullYear()}-${String(candidate.getMonth() + 1).padStart(2, '0')}-${String(candidate.getDate()).padStart(2, '0')}`;
+}
+
+function gmOpenOverlay(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+}
+
+function gmCloseOverlay(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('active');
+}
+
+function updateFinanceItemCostPreview() {
+  const qty = Number(document.getElementById('finItemCostQty')?.value || 1);
+  const unit = Number(document.getElementById('finItemCostValue')?.value || 0);
+  const el = document.getElementById('finItemCostTotalPreview');
+  if (el) {
+    el.textContent = gmFormatCurrency(qty * unit);
+  }
+}
+
+// --- ABERTURA DOS MODAIS ---
+
+function openGmFinanceAddModal() {
+  const form = document.getElementById('formGmFinanceAdd');
+  if (form) form.reset();
+
+  const dateEl = document.getElementById('gmFinDate');
+  const dueEl = document.getElementById('gmFinDueDate');
+  const alertEl = document.getElementById('gmFinAlertDays');
+  const statusEl = document.getElementById('gmFinStatus');
+  const typeEl = document.getElementById('gmFinType');
+
+  const today = gmTodayIso();
+  if (dateEl) dateEl.value = today;
+  if (dueEl) dueEl.value = today;
+  if (alertEl) alertEl.value = '3';
+  if (statusEl) statusEl.value = 'Pendente';
+  if (typeEl) typeEl.value = 'Despesa';
+
+  gmOpenOverlay('gmFinanceAddModalOverlay');
+}
+
+function openFinanceControlModal(kind = 'Custo Fixo', itemId = null) {
+  const form = document.getElementById('formFinanceControl');
+  if (form) form.reset();
+
+  const editIdEl = document.getElementById('finCtrlEditId');
+  const kindEl = document.getElementById('finCtrlKind');
+  const titleEl = document.getElementById('financeControlModalTitle');
+  const descEl = document.getElementById('finCtrlDesc');
+  const catEl = document.getElementById('finCtrlCategory');
+  const recEl = document.getElementById('finCtrlRecipient');
+  const amtEl = document.getElementById('finCtrlAmount');
+  const refDateEl = document.getElementById('finCtrlRefDate');
+  const alertEl = document.getElementById('finCtrlAlertDays');
+  const statusEl = document.getElementById('finCtrlStatus');
+  const phoneEl = document.getElementById('finCtrlNotifyPhone');
+  const recurEl = document.getElementById('finCtrlRecurringMonthly');
+  const notesEl = document.getElementById('finCtrlNotes');
+
+  const items = gmReadJson(GM_FIN_KEYS.control);
+  const existing = itemId ? items.find(i => String(i.id) === String(itemId)) : null;
+
+  const activeKind = existing ? (existing.kind || kind) : kind;
+  if (editIdEl) editIdEl.value = existing ? existing.id : '';
+  if (kindEl) kindEl.value = activeKind;
+  if (titleEl) {
+    titleEl.innerHTML = `<i class="ph ph-sliders-horizontal"></i> ${existing ? 'Editar' : 'Novo'} — ${activeKind}`;
+  }
+
+  if (existing) {
+    if (descEl) descEl.value = existing.desc || '';
+    if (catEl) catEl.value = existing.category || '';
+    if (recEl) recEl.value = existing.recipient || '';
+    if (amtEl) amtEl.value = existing.amount ?? '';
+    if (refDateEl) refDateEl.value = existing.refDate || gmTodayIso();
+    if (alertEl) alertEl.value = String(existing.alertDays ?? 3);
+    if (statusEl) statusEl.value = existing.status || 'Pendente';
+    if (phoneEl) phoneEl.value = existing.notifyPhone || '';
+    if (recurEl) recurEl.checked = existing.recurringMonthly !== false;
+    if (notesEl) notesEl.value = existing.notes || '';
+  } else {
+    if (refDateEl) refDateEl.value = gmTodayIso();
+    if (alertEl) alertEl.value = '3';
+    if (statusEl) statusEl.value = 'Pendente';
+    if (recurEl) recurEl.checked = activeKind === 'Custo Fixo';
+  }
+
+  gmOpenOverlay('financeControlModalOverlay');
+}
+
+function openFinanceSupplierModal(supplierId = null) {
+  const form = document.getElementById('formFinanceSupplier');
+  if (form) form.reset();
+
+  const suppliers = gmReadJson(GM_FIN_KEYS.suppliers);
+  const existing = supplierId ? suppliers.find(s => String(s.id) === String(supplierId)) : null;
+
+  document.getElementById('finSupEditId').value = existing ? existing.id : '';
+  document.getElementById('finSupName').value = existing ? existing.name : '';
+  document.getElementById('finSupCategory').value = existing ? (existing.category || '') : '';
+  document.getElementById('finSupContact').value = existing ? (existing.contact || '') : '';
+  document.getElementById('finSupPaymentKey').value = existing ? (existing.paymentKey || '') : '';
+  document.getElementById('finSupLeadTime').value = existing ? (existing.leadTime || '') : '';
+  document.getElementById('finSupNotes').value = existing ? (existing.notes || '') : '';
+
+  gmOpenOverlay('financeSupplierModalOverlay');
+}
+
+function openFinanceItemCostModal(itemCostId = null) {
+  const form = document.getElementById('formFinanceItemCost');
+  if (form) form.reset();
+
+  // Preenche select de produtos do estoque se existir variável global `stock` ou `products`
+  const prodSelect = document.getElementById('finItemCostProductSelect');
+  if (prodSelect) {
+    const stockList = Array.isArray(window.stock) ? window.stock : (Array.isArray(window.products) ? window.products : []);
+    prodSelect.innerHTML = `<option value="">— Item avulso / Insumo —</option>` +
+      stockList.map(p => `<option value="${p.id || p.code || p.name}">${p.name || p.model || p.code}</option>`).join('');
+  }
+
+  // Preenche select de fornecedores
+  const supSelect = document.getElementById('finItemCostSupplier');
+  const suppliers = gmReadJson(GM_FIN_KEYS.suppliers);
+  if (supSelect) {
+    supSelect.innerHTML = `<option value="">Selecione um fornecedor...</option>` +
+      suppliers.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+  }
+
+  const costs = gmReadJson(GM_FIN_KEYS.itemCosts);
+  const existing = itemCostId ? costs.find(c => String(c.id) === String(itemCostId)) : null;
+
+  document.getElementById('finItemCostEditId').value = existing ? existing.id : '';
+  if (prodSelect && existing?.productId) prodSelect.value = existing.productId;
+  document.getElementById('finItemCostName').value = existing ? existing.name : '';
+  if (supSelect && existing?.supplier) supSelect.value = existing.supplier;
+  document.getElementById('finItemCostUnit').value = existing ? (existing.unit || '') : 'unid.';
+  document.getElementById('finItemCostQty').value = existing ? (existing.qty || 1) : 1;
+  document.getElementById('finItemCostValue').value = existing ? (existing.unitCost ?? '') : '';
+  document.getElementById('finItemCostDate').value = existing ? (existing.date || gmTodayIso()) : gmTodayIso();
+  document.getElementById('finItemCostNotes').value = existing ? (existing.notes || '') : '';
+
+  updateFinanceItemCostPreview();
+  gmOpenOverlay('financeItemCostModalOverlay');
+}
+
+// --- CÁLCULO DE VENCIMENTO ---
+
+function getDueStatusInfo(dueDateStr, alertDaysBefore = 3, status = 'Pendente') {
+  if (!dueDateStr) return null;
+  const normalizedStatus = String(status || '').toLowerCase();
+  if (normalizedStatus === 'pago' || normalizedStatus === 'paid') return null;
+
+  const match = String(dueDateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const dueDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  dueDate.setHours(0, 0, 0, 0);
+
+  const diffDays = Math.round((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const threshold = Number(alertDaysBefore ?? 3);
+
+  if (diffDays < 0) {
+    return {
+      level: 'overdue',
+      diffDays,
+      badgeClass: 'badge-danger',
+      label: `Atrasado ${Math.abs(diffDays)}d (${gmFormatDateBr(dueDateStr)})`
+    };
+  }
+  if (diffDays === 0) {
+    return {
+      level: 'today',
+      diffDays: 0,
+      badgeClass: 'badge-danger',
+      label: `Vence HOJE (${gmFormatDateBr(dueDateStr)})`
+    };
+  }
+  if (diffDays <= threshold) {
+    return {
+      level: 'upcoming',
+      diffDays,
+      badgeClass: 'badge-warning',
+      label: `Vence em ${diffDays}d (${gmFormatDateBr(dueDateStr)})`
+    };
+  }
+  return null;
+}
+
+function collectAllFinanceAlerts() {
+  const controlItems = gmReadJson(GM_FIN_KEYS.control);
+  const finEntries = gmReadJson(GM_FIN_KEYS.entries);
+  const alerts = [];
+
+  controlItems.forEach(item => {
+    const dueStr = item.refDate || item.dueDate;
+    const info = getDueStatusInfo(dueStr, item.alertDays ?? 3, item.status);
+    if (info) {
+      alerts.push({
+        id: item.id,
+        source: 'control',
+        kind: item.kind || 'Controle',
+        desc: item.desc || 'Item Financeiro',
+        category: item.category || item.kind || 'Controle',
+        recipient: item.recipient || '',
+        notifyPhone: item.notifyPhone || '',
+        amount: Number(item.amount || 0),
+        dueDate: dueStr,
+        recurringMonthly: Boolean(item.recurringMonthly),
+        ...info
+      });
+    }
+  });
+
+  finEntries.forEach(entry => {
+    const dueStr = entry.dueDate || entry.date;
+    const info = getDueStatusInfo(dueStr, entry.alertDays ?? 3, entry.status);
+    if (info && entry.type === 'Despesa') {
+      alerts.push({
+        id: entry.id,
+        source: 'entry',
+        kind: entry.type,
+        desc: entry.desc || 'Despesa',
+        category: entry.category || 'Despesa',
+        recipient: entry.recipient || '',
+        notifyPhone: '',
+        amount: Number(entry.amount || 0),
+        dueDate: dueStr,
+        recurringMonthly: Boolean(entry.recurringMonthly),
+        ...info
+      });
+    }
+  });
+
+  alerts.sort((a, b) => a.diffDays - b.diffDays);
+  return alerts;
+}
+
+// --- AÇÕES DE BAIXA, EDIÇÃO E EXCLUSÃO ---
+
+function markFinanceControlAsPaid(itemId) {
+  const items = gmReadJson(GM_FIN_KEYS.control);
+  const idx = items.findIndex(i => String(i.id) === String(itemId));
+  if (idx === -1) return;
+
+  const current = items[idx];
+  current.status = 'Pago';
+
+  let generatedNext = false;
+  if (current.recurringMonthly && current.refDate) {
+    const nextIso = gmNextMonthIso(current.refDate);
+    if (nextIso) {
+      const alreadyExists = items.some(
+        i => String(i.desc || '').trim().toLowerCase() === String(current.desc || '').trim().toLowerCase() &&
+             i.refDate === nextIso
+      );
+      if (!alreadyExists) {
+        items.push({
+          ...current,
+          id: 'FINCTRL-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          refDate: nextIso,
+          status: 'Pendente',
+          createdAt: new Date().toISOString()
+        });
+        generatedNext = true;
+      }
+    }
+  }
+
+  gmWriteJson(GM_FIN_KEYS.control, items);
+  renderAllFinanceModule();
+  checkFinanceDueNotifications();
+
+  if (typeof showToast === 'function') {
+    showToast(
+      generatedNext
+        ? `Pago! Próximo vencimento agendado para ${gmFormatDateBr(gmNextMonthIso(current.refDate))}.`
+        : 'Conta marcada como Paga!'
+    );
+  }
+}
+
+function deleteFinanceControlItem(itemId) {
+  const items = gmReadJson(GM_FIN_KEYS.control).filter(i => String(i.id) !== String(itemId));
+  gmWriteJson(GM_FIN_KEYS.control, items);
+  renderAllFinanceModule();
+  checkFinanceDueNotifications();
+  if (typeof showToast === 'function') showToast('Item removido do controle financeiro.');
+}
+
+function deleteFinanceSupplier(supplierId) {
+  const list = gmReadJson(GM_FIN_KEYS.suppliers).filter(s => String(s.id) !== String(supplierId));
+  gmWriteJson(GM_FIN_KEYS.suppliers, list);
+  renderAllFinanceModule();
+  if (typeof showToast === 'function') showToast('Fornecedor removido.');
+}
+
+function deleteFinanceItemCost(costId) {
+  const list = gmReadJson(GM_FIN_KEYS.itemCosts).filter(c => String(c.id) !== String(costId));
+  gmWriteJson(GM_FIN_KEYS.itemCosts, list);
+  renderAllFinanceModule();
+  if (typeof showToast === 'function') showToast('Custo por item removido.');
+}
+
+// --- ENVIO DE LEMBRETE PARA A EQUIPE NO WHATSAPP ---
+
+function sendFinanceDueSummaryWhatsApp(targetPhone = '') {
+  const alerts = collectAllFinanceAlerts();
+  if (alerts.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('Nenhuma conta pendente próxima do vencimento no momento.');
+    }
+    return;
+  }
+
+  let total = 0;
+  const lines = alerts.map(a => {
+    total += Number(a.amount || 0);
+    const fav = a.recipient ? `\n  Favorecido: ${a.recipient}` : '';
+    const obs = a.recurringMonthly ? '\n  Recorrência: Mensal' : '';
+    return `• *${a.desc}* (${a.category})\n  Valor: *${gmFormatCurrency(a.amount)}* | ${a.label}${fav}${obs}`;
+  });
+
+  const message =
+    `*GRUPO MISTER — Lembrete de Vencimentos*\n` +
+    `Equipe Financeira, atenção aos pagamentos próximos:\n\n` +
+    `${lines.join('\n\n')}\n\n` +
+    `*Total a pagar:* *${gmFormatCurrency(total)}*`;
+
+  const digits = String(targetPhone || '').replace(/\D/g, '');
+  const phoneSegment = digits ? (digits.startsWith('55') ? digits : '55' + digits) : '';
+  const url = phoneSegment
+    ? `https://wa.me/${phoneSegment}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+  window.open(url, '_blank');
+}
+
+// --- RENDERIZAÇÃO DAS TABELAS E MÉTRICAS ---
+
+function renderFinanceEntriesTable() {
+  const tbody = document.getElementById('tableFinEntries');
+  if (!tbody) return;
+
+  const entries = gmReadJson(GM_FIN_KEYS.entries);
+  if (entries.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Nenhum lançamento financeiro registrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = entries.map(e => {
+    const dueInfo = e.type === 'Despesa'
+      ? getDueStatusInfo(e.dueDate, e.alertDays ?? 3, e.status)
+      : null;
+
+    const dueCell = e.dueDate
+      ? `<div>${gmFormatDateBr(e.dueDate)}</div>${dueInfo ? `<span class="badge-tag ${dueInfo.badgeClass}" style="font-size:0.68rem;">${dueInfo.label}</span>` : ''}`
+      : '—';
+
+    const typeBadge = e.type === 'Receita'
+      ? `<span class="badge-tag badge-info">Receita</span>`
+      : `<span class="badge-tag badge-warning">Despesa</span>`;
+
+    const obsParts = [e.recipient ? `Fav.: ${e.recipient}` : '', e.payMethod || '', e.notes || ''].filter(Boolean);
+
+    return `
+      <tr>
+        <td>${e.code || e.id}</td>
+        <td>${gmFormatDateBr(e.date)}</td>
+        <td>${dueCell}</td>
+        <td><strong>${e.desc}</strong>${e.recurringMonthly ? ` <small style="color:var(--text-muted);">(Mensal)</small>` : ''}</td>
+        <td>${e.category || '—'}</td>
+        <td>${typeBadge}</td>
+        <td><strong>${gmFormatCurrency(e.amount)}</strong></td>
+        <td>${e.status || 'Pendente'}</td>
+        <td>${obsParts.join(' • ') || '—'}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderFinanceControlTables() {
+  const items = gmReadJson(GM_FIN_KEYS.control);
+
+  const fixed = items.filter(i => i.kind === 'Custo Fixo');
+  const variable = items.filter(i => i.kind === 'Custo Variável');
+  const other = items.filter(i => i.kind !== 'Custo Fixo' && i.kind !== 'Custo Variável');
+
+  const sumBy = arr => arr.reduce((acc, i) => acc + Number(i.amount || 0), 0);
+
+  const elFixed = document.getElementById('finCtrlMetricFixed');
+  const elVar = document.getElementById('finCtrlMetricVariable');
+  const elRes = document.getElementById('finCtrlMetricReserve');
+  const elSup = document.getElementById('finCtrlMetricSuppliers');
+  const elItemCount = document.getElementById('finCtrlMetricItemCostsCount');
+
+  if (elFixed) elFixed.textContent = gmFormatCurrency(sumBy(fixed));
+  if (elVar) elVar.textContent = gmFormatCurrency(sumBy(variable));
+  if (elRes) elRes.textContent = gmFormatCurrency(sumBy(other));
+
+  const suppliers = gmReadJson(GM_FIN_KEYS.suppliers);
+  const itemCosts = gmReadJson(GM_FIN_KEYS.itemCosts);
+  if (elSup) elSup.textContent = String(suppliers.length);
+  if (elItemCount) elItemCount.textContent = `${itemCosts.length} custo(s) por item`;
+
+  const buildControlRow = (item, showChannelCol = false) => {
+    const dueInfo = getDueStatusInfo(item.refDate, item.alertDays ?? 3, item.status);
+    const dueText = item.refDate ? gmFormatDateBr(item.refDate) : '—';
+    const alertText = dueInfo
+      ? `<span class="badge-tag ${dueInfo.badgeClass}">${dueInfo.label}</span>`
+      : `<small style="color:var(--text-muted);">${item.alertDays ?? 3}d antes</small>`;
+
+    const subInfo = [
+      item.recipient ? `Fav.: ${item.recipient}` : '',
+      item.recurringMonthly ? 'Mensal' : '',
+      item.notes || ''
+    ].filter(Boolean).join(' • ');
+
+    const descCol = showChannelCol
+      ? `<strong>${item.desc}</strong>${subInfo ? `<br><small style="color:var(--text-muted);">${subInfo}</small>` : ''}`
+      : `<strong>${item.desc}</strong>${subInfo ? `<br><small style="color:var(--text-muted);">${subInfo}</small>` : ''}`;
+
+    const payBtn = String(item.status || '').toLowerCase() !== 'pago'
+      ? `<button type="button" class="btn-sm btn-green" onclick="markFinanceControlAsPaid('${item.id}')" title="Marcar como Pago">Pago</button>`
+      : '';
+
+    const waBtn = item.notifyPhone
+      ? `<button type="button" class="btn-sm" onclick="sendFinanceDueSummaryWhatsApp('${item.notifyPhone}')" title="Avisar no WhatsApp"><i class="ph ph-whatsapp-logo"></i></button>`
+      : '';
+
+    return `
+      <tr>
+        <td>${descCol}</td>
+        <td>${item.category || '—'}</td>
+        <td>${dueText}</td>
+        <td>${alertText}</td>
+        <td>${item.status || 'Pendente'}</td>
+        <td><strong>${gmFormatCurrency(item.amount)}</strong></td>
+        <td style="white-space:nowrap; display:flex; gap:0.25rem;">
+          ${payBtn}
+          ${waBtn}
+          <button type="button" class="btn-sm" onclick="openFinanceControlModal('${item.kind || 'Custo Fixo'}', '${item.id}')" title="Editar"><i class="ph ph-pencil-simple"></i></button>
+          <button type="button" class="btn-sm btn-danger" onclick="deleteFinanceControlItem('${item.id}')" title="Excluir"><i class="ph ph-trash"></i></button>
+        </td>
+      </tr>
+    `;
+  };
+
+  const tbFixed = document.getElementById('tableFinFixedCosts');
+  if (tbFixed) {
+    tbFixed.innerHTML = fixed.length
+      ? fixed.map(i => buildControlRow(i, false)).join('')
+      : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Nenhum custo fixo cadastrado.</td></tr>`;
+  }
+
+  const tbVar = document.getElementById('tableFinVariableCosts');
+  if (tbVar) {
+    tbVar.innerHTML = variable.length
+      ? variable.map(i => buildControlRow(i, true)).join('')
+      : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Nenhum custo variável cadastrado.</td></tr>`;
+  }
+
+  const tbOther = document.getElementById('tableFinControlOther');
+  if (tbOther) {
+    tbOther.innerHTML = other.length
+      ? other.map(i => buildControlRow(i, false)).join('')
+      : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">Nenhum item de controle cadastrado.</td></tr>`;
+  }
+
+  // Tabela Fornecedores
+  const tbSup = document.getElementById('tableFinSuppliersList');
+  if (tbSup) {
+    tbSup.innerHTML = suppliers.length
+      ? suppliers.map(s => {
+          const extra = [s.paymentKey ? `Pix/Pgto: ${s.paymentKey}` : '', s.notes || ''].filter(Boolean).join(' • ');
+          return `
+            <tr>
+              <td><strong>${s.name}</strong></td>
+              <td>${s.category || '—'}</td>
+              <td>${s.contact || '—'}</td>
+              <td>${[s.leadTime || '', extra].filter(Boolean).join(' • ') || '—'}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn-sm" onclick="openFinanceSupplierModal('${s.id}')"><i class="ph ph-pencil-simple"></i></button>
+                <button type="button" class="btn-sm btn-danger" onclick="deleteFinanceSupplier('${s.id}')"><i class="ph ph-trash"></i></button>
+              </td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Nenhum fornecedor cadastrado.</td></tr>`;
+  }
+
+  // Tabela Custo por Item e Fornecedor
+  const tbCosts = document.getElementById('tableFinItemSupplierCosts');
+  if (tbCosts) {
+    tbCosts.innerHTML = itemCosts.length
+      ? itemCosts.map(c => {
+          const qty = Number(c.qty || 1);
+          const unitVal = Number(c.unitCost || 0);
+          const totalVal = qty * unitVal;
+          const origin = c.productId ? 'Estoque' : 'Avulso / Insumo';
+          const costDisplay = qty > 1
+            ? `<strong>${gmFormatCurrency(unitVal)}</strong> / ${c.unit || 'unid.'} <br><small style="color:var(--text-muted);">Lote (${qty}x): ${gmFormatCurrency(totalVal)}</small>`
+            : `<strong>${gmFormatCurrency(unitVal)}</strong> ${c.unit ? `/ ${c.unit}` : ''}`;
+
+          return `
+            <tr>
+              <td><strong>${c.name}</strong>${c.notes ? `<br><small style="color:var(--text-muted);">${c.notes}</small>` : ''}</td>
+              <td>${c.supplier || '—'}</td>
+              <td>${origin}</td>
+              <td>${gmFormatDateBr(c.date)}</td>
+              <td>${costDisplay}</td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn-sm" onclick="openFinanceItemCostModal('${c.id}')"><i class="ph ph-pencil-simple"></i></button>
+                <button type="button" class="btn-sm btn-danger" onclick="deleteFinanceItemCost('${c.id}')"><i class="ph ph-trash"></i></button>
+              </td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Nenhum custo por item registrado.</td></tr>`;
+  }
+}
+
+function renderAllFinanceModule() {
+  renderFinanceEntriesTable();
+  renderFinanceControlTables();
+}
+
+// --- NOTIFICAÇÕES VISUAIS, BADGE E PUSH ---
+
+function dismissFinanceDueBanner() {
+  const banner = document.getElementById('financeDueAlertBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+function triggerBrowserPushNotification(alerts, formattedTotal) {
+  if (!('Notification' in window)) return;
+
+  const todayKey = 'gm_fin_push_notified_' + gmTodayIso();
+  if (sessionStorage.getItem(todayKey)) return;
+
+  const first = alerts[0];
+  const firstVal = gmFormatCurrency(first.amount);
+  const bodyText = `${alerts.length} conta(s) próxima(s) (${formattedTotal}). Ex.: ${first.desc} (${firstVal}) — ${first.label}.`;
+
+  const dispatch = () => {
+    try {
+      new Notification('GRUPO MISTER — Alerta Financeiro', {
+        body: bodyText,
+        icon: 'logo-grupo-mister.png'
+      });
+      sessionStorage.setItem(todayKey, '1');
+    } catch (_) {}
+  };
+
+  if (Notification.permission === 'granted') {
+    dispatch();
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(perm => {
+      if (perm === 'granted') dispatch();
+    }).catch(() => {});
+  }
+}
+
+function checkFinanceDueNotifications() {
+  if (typeof hasPermission === 'function' && !hasPermission('financeiro')) return;
+
+  const alerts = collectAllFinanceAlerts();
+  const totalAmount = alerts.reduce((acc, item) => acc + Number(item.amount || 0), 0);
+  const formattedTotal = gmFormatCurrency(totalAmount);
+
+  // 1. Badge no menu lateral
+  const badge = document.getElementById('sidebarFinanceDueBadge');
+  if (badge) {
+    if (alerts.length > 0) {
+      badge.textContent = String(alerts.length);
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  // 2. Resumos internos nas abas do Financeiro
+  const overviewSummary = document.getElementById('finOverviewDueSummary');
+  const controlAlertBox = document.getElementById('finControlUpcomingAlertBox');
+
+  if (alerts.length > 0) {
+    const summaryText = `🔔 ${alerts.length} vencimento(s) no radar (${formattedTotal}) — Próximo: ${alerts[0].desc} (${alerts[0].label})`;
+    if (overviewSummary) overviewSummary.innerHTML = `<span class="badge-tag badge-warning">${summaryText}</span>`;
+    if (controlAlertBox) controlAlertBox.innerHTML = `<span class="badge-tag badge-danger">${summaryText}</span>`;
+  } else {
+    if (overviewSummary) overviewSummary.innerHTML = `<span style="color:var(--text-muted);">Sem contas críticas próximas do vencimento.</span>`;
+    if (controlAlertBox) controlAlertBox.innerHTML = `<span style="color:var(--text-muted);">Tudo em dia com os prazos configurados.</span>`;
+  }
+
+  // 3. Banner no topo
+  const banner = document.getElementById('financeDueAlertBanner');
+  const titleEl = document.getElementById('financeDueBannerTitle');
+  const textEl = document.getElementById('financeDueBannerText');
+
+  if (banner) {
+    if (alerts.length === 0) {
+      banner.style.display = 'none';
+    } else {
+      const lines = alerts.slice(0, 4).map(a => {
+        const fav = a.recipient ? ` [${a.recipient}]` : '';
+        return `• <strong>${a.desc}</strong>${fav} — <strong>${gmFormatCurrency(a.amount)}</strong> (${a.label})`;
+      });
+      if (alerts.length > 4) {
+        lines.push(`<em>+ ${alerts.length - 4} outro(s) pagamento(s) próximo(s)...</em>`);
+      }
+      if (titleEl) {
+        titleEl.innerHTML = `<i class="ph ph-bell-ringing"></i> ${alerts.length} Pagamento(s) Próximo(s) do Vencimento — Total: ${formattedTotal}`;
+      }
+      if (textEl) {
+        textEl.innerHTML = lines.join('<br>');
+      }
+      banner.style.display = 'flex';
+      triggerBrowserPushNotification(alerts, formattedTotal);
+    }
+  }
+}
+
+// --- BIND DE EVENTOS DOS FORMULÁRIOS E BOTÕES ---
+
+function initFinanceModuleBindings() {
+  const btnOpenAdd = document.getElementById('gmBtnOpenFinanceAddModal');
+  if (btnOpenAdd) btnOpenAdd.addEventListener('click', openGmFinanceAddModal);
+
+  const btnCloseAdd = document.getElementById('btnCloseGmFinanceAddModal');
+  const btnCancelAdd = document.getElementById('btnCancelGmFinanceAddModal');
+  if (btnCloseAdd) btnCloseAdd.addEventListener('click', () => gmCloseOverlay('gmFinanceAddModalOverlay'));
+  if (btnCancelAdd) btnCancelAdd.addEventListener('click', () => gmCloseOverlay('gmFinanceAddModalOverlay'));
+
+  const btnCloseCtrl = document.getElementById('btnCloseFinanceControlModal');
+  const btnCancelCtrl = document.getElementById('btnCancelFinanceControlModal');
+  if (btnCloseCtrl) btnCloseCtrl.addEventListener('click', () => gmCloseOverlay('financeControlModalOverlay'));
+  if (btnCancelCtrl) btnCancelCtrl.addEventListener('click', () => gmCloseOverlay('financeControlModalOverlay'));
+
+  const btnCloseSup = document.getElementById('btnCloseFinanceSupplierModal');
+  const btnCancelSup = document.getElementById('btnCancelFinanceSupplierModal');
+  if (btnCloseSup) btnCloseSup.addEventListener('click', () => gmCloseOverlay('financeSupplierModalOverlay'));
+  if (btnCancelSup) btnCancelSup.addEventListener('click', () => gmCloseOverlay('financeSupplierModalOverlay'));
+
+  const btnCloseCost = document.getElementById('btnCloseFinanceItemCostModal');
+  const btnCancelCost = document.getElementById('btnCancelFinanceItemCostModal');
+  if (btnCloseCost) btnCloseCost.addEventListener('click', () => gmCloseOverlay('financeItemCostModalOverlay'));
+  if (btnCancelCost) btnCancelCost.addEventListener('click', () => gmCloseOverlay('financeItemCostModalOverlay'));
+
+  // Submit: Novo Lançamento no Extrato
+  const formAdd = document.getElementById('formGmFinanceAdd');
+  if (formAdd) {
+    formAdd.addEventListener('submit', e => {
+      e.preventDefault();
+      const entries = gmReadJson(GM_FIN_KEYS.entries);
+      const dueDateVal = document.getElementById('gmFinDueDate')?.value || '';
+      const alertDaysVal = Number(document.getElementById('gmFinAlertDays')?.value || 3);
+      const recurringVal = Boolean(document.getElementById('gmFinRecurringMonthly')?.checked);
+      const statusVal = document.getElementById('gmFinStatus')?.value || 'Pendente';
+      const descVal = document.getElementById('gmFinDesc')?.value?.trim() || '';
+      const amountVal = Number(document.getElementById('gmFinAmount')?.value || 0);
+      const categoryVal = document.getElementById('gmFinCategory')?.value?.trim() || '';
+      const recipientVal = document.getElementById('gmFinRecipient')?.value?.trim() || '';
+
+      const newEntry = {
+        id: 'FIN-' + Date.now(),
+        code: 'FIN-' + String(entries.length + 1).padStart(3, '0'),
+        type: document.getElementById('gmFinType')?.value || 'Despesa',
+        desc: descVal,
+        category: categoryVal,
+        recipient: recipientVal,
+        amount: amountVal,
+        payMethod: document.getElementById('gmFinPayMethod')?.value || 'Pix',
+        date: document.getElementById('gmFinDate')?.value || gmTodayIso(),
+        dueDate: dueDateVal,
+        alertDays: alertDaysVal,
+        recurringMonthly: recurringVal,
+        status: statusVal,
+        notes: document.getElementById('gmFinNotes')?.value?.trim() || ''
+      };
+
+      entries.unshift(newEntry);
+
+      // Se marcado como recorrente mensal e tiver data de vencimento, já agenda o próximo mês como Pendente
+      if (recurringVal && dueDateVal) {
+        const nextDue = gmNextMonthIso(dueDateVal);
+        if (nextDue) {
+          entries.unshift({
+            ...newEntry,
+            id: 'FIN-' + (Date.now() + 1),
+            code: 'FIN-' + String(entries.length + 1).padStart(3, '0'),
+            date: nextDue,
+            dueDate: nextDue,
+            status: 'Pendente'
+          });
+        }
+      }
+
+      gmWriteJson(GM_FIN_KEYS.entries, entries);
+      gmCloseOverlay('gmFinanceAddModalOverlay');
+      renderAllFinanceModule();
+      checkFinanceDueNotifications();
+      if (typeof showToast === 'function') showToast('Lançamento financeiro salvo!');
+    });
+  }
+
+  // Submit: Controle Financeiro (Custo Fixo / Variável / Item de Controle)
+  const formCtrl = document.getElementById('formFinanceControl');
+  if (formCtrl) {
+    formCtrl.addEventListener('submit', e => {
+      e.preventDefault();
+      const items = gmReadJson(GM_FIN_KEYS.control);
+      const editId = document.getElementById('finCtrlEditId')?.value || '';
+      const payload = {
+        id: editId || ('FINCTRL-' + Date.now()),
+        kind: document.getElementById('finCtrlKind')?.value || 'Custo Fixo',
+        desc: document.getElementById('finCtrlDesc')?.value?.trim() || '',
+        category: document.getElementById('finCtrlCategory')?.value?.trim() || '',
+        recipient: document.getElementById('finCtrlRecipient')?.value?.trim() || '',
+        amount: Number(document.getElementById('finCtrlAmount')?.value || 0),
+        refDate: document.getElementById('finCtrlRefDate')?.value || gmTodayIso(),
+        alertDays: Number(document.getElementById('finCtrlAlertDays')?.value || 3),
+        status: document.getElementById('finCtrlStatus')?.value || 'Pendente',
+        notifyPhone: document.getElementById('finCtrlNotifyPhone')?.value?.trim() || '',
+        recurringMonthly: Boolean(document.getElementById('finCtrlRecurringMonthly')?.checked),
+        notes: document.getElementById('finCtrlNotes')?.value?.trim() || ''
+      };
+
+      const existingIdx = items.findIndex(i => String(i.id) === String(editId));
+      if (existingIdx >= 0) {
+        items[existingIdx] = payload;
+      } else {
+        items.unshift(payload);
+      }
+
+      gmWriteJson(GM_FIN_KEYS.control, items);
+      gmCloseOverlay('financeControlModalOverlay');
+      renderAllFinanceModule();
+      checkFinanceDueNotifications();
+      if (typeof showToast === 'function') showToast('Item de controle salvo com alerta de vencimento!');
+    });
+  }
+
+  // Submit: Fornecedor
+  const formSup = document.getElementById('formFinanceSupplier');
+  if (formSup) {
+    formSup.addEventListener('submit', e => {
+      e.preventDefault();
+      const suppliers = gmReadJson(GM_FIN_KEYS.suppliers);
+      const editId = document.getElementById('finSupEditId')?.value || '';
+      const payload = {
+        id: editId || ('SUP-' + Date.now()),
+        name: document.getElementById('finSupName')?.value?.trim() || '',
+        category: document.getElementById('finSupCategory')?.value?.trim() || '',
+        contact: document.getElementById('finSupContact')?.value?.trim() || '',
+        paymentKey: document.getElementById('finSupPaymentKey')?.value?.trim() || '',
+        leadTime: document.getElementById('finSupLeadTime')?.value?.trim() || '',
+        notes: document.getElementById('finSupNotes')?.value?.trim() || ''
+      };
+
+      const idx = suppliers.findIndex(s => String(s.id) === String(editId));
+      if (idx >= 0) suppliers[idx] = payload;
+      else suppliers.unshift(payload);
+
+      gmWriteJson(GM_FIN_KEYS.suppliers, suppliers);
+      gmCloseOverlay('financeSupplierModalOverlay');
+      renderAllFinanceModule();
+      if (typeof showToast === 'function') showToast('Fornecedor salvo!');
+    });
+  }
+
+  // Submit: Custo por Item e Fornecedor
+  const formCost = document.getElementById('formFinanceItemCost');
+  if (formCost) {
+    formCost.addEventListener('submit', e => {
+      e.preventDefault();
+      const costs = gmReadJson(GM_FIN_KEYS.itemCosts);
+      const editId = document.getElementById('finItemCostEditId')?.value || '';
+      const payload = {
+        id: editId || ('COST-' + Date.now()),
+        productId: document.getElementById('finItemCostProductSelect')?.value || '',
+        name: document.getElementById('finItemCostName')?.value?.trim() || '',
+        supplier: document.getElementById('finItemCostSupplier')?.value || '',
+        unit: document.getElementById('finItemCostUnit')?.value?.trim() || 'unid.',
+        qty: Number(document.getElementById('finItemCostQty')?.value || 1),
+        unitCost: Number(document.getElementById('finItemCostValue')?.value || 0),
+        date: document.getElementById('finItemCostDate')?.value || gmTodayIso(),
+        notes: document.getElementById('finItemCostNotes')?.value?.trim() || ''
+      };
+
+      const idx = costs.findIndex(c => String(c.id) === String(editId));
+      if (idx >= 0) costs[idx] = payload;
+      else costs.unshift(payload);
+
+      gmWriteJson(GM_FIN_KEYS.itemCosts, costs);
+      gmCloseOverlay('financeItemCostModalOverlay');
+      renderAllFinanceModule();
+      if (typeof showToast === 'function') showToast('Custo por item registrado!');
+    });
+  }
+
+  // Se selecionar um produto do estoque no modal de custo por item, já preenche o nome automaticamente se estiver vazio
+  const prodSel = document.getElementById('finItemCostProductSelect');
+  if (prodSel) {
+    prodSel.addEventListener('change', () => {
+      const nameInput = document.getElementById('finItemCostName');
+      const selectedText = prodSel.options[prodSel.selectedIndex]?.text || '';
+      if (prodSel.value && nameInput && !nameInput.value.trim()) {
+        nameInput.value = selectedText;
+      }
+    });
+  }
+
+  renderAllFinanceModule();
+  checkFinanceDueNotifications();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initFinanceModuleBindings);
+} else {
+  initFinanceModuleBindings();
+}
