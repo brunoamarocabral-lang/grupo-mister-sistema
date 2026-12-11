@@ -4550,7 +4550,6 @@ function renderModalCart() {
 }
 
 function renderSales() {
-  syncPdvLiveClockBadge();
   const statusFilter = document.getElementById('salesStatusFilter')?.value || 'todos';
   const channelFilter = document.getElementById('salesChannelFilter')?.value || 'todos';
 
