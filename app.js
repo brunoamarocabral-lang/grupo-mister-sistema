@@ -127,7 +127,6 @@ function injectLayoutAndActionStyles() {
       font-size: 0.86rem !important;
     }
 
-    /* Escrita dos botões proporcional ao tamanho do campo */
     .btn-sm {
       font-size: 0.86rem !important;
       font-weight: 600 !important;
@@ -144,7 +143,6 @@ function injectLayoutAndActionStyles() {
       line-height: 1.25 !important;
     }
 
-    /* Histórico de vendas sempre apenas em cards */
     #btnToggleListModel,
     #salesTableView {
       display: none !important;
@@ -171,7 +169,6 @@ function injectLayoutAndActionStyles() {
       gap: 0.45rem;
     }
 
-    /* Badges semânticos globais para fácil identificação visual */
     .badge-tag {
       display: inline-flex;
       align-items: center;
@@ -226,7 +223,6 @@ function injectLayoutAndActionStyles() {
       border-color: rgba(99, 102, 241, 0.45) !important;
     }
 
-    /* Seletor de status sem corte + cores distintas */
     .gm-status-cell-wrap {
       display: inline-flex;
       align-items: center;
@@ -279,7 +275,6 @@ function injectLayoutAndActionStyles() {
       flex-shrink: 0;
     }
 
-    /* Botão "Ações ▾" e caixa seletora proporcional alinhada à esquerda */
     .gm-gh-action-wrap {
       position: relative;
       display: inline-flex;
@@ -364,7 +359,6 @@ function injectLayoutAndActionStyles() {
       margin: 4px 2px;
     }
 
-    /* Segmented filter toggles (estilo referência sem IMEI) */
     .gm-seg-filters-row {
       display: flex;
       flex-wrap: wrap;
@@ -421,7 +415,6 @@ function injectLayoutAndActionStyles() {
       color: #ffffff;
     }
 
-    /* Identidade unificada dos modais e blocos do modal de edição */
     .gm-modal-section-card {
       background: #1b2230;
       border: 1px solid #2a3344;
@@ -488,7 +481,6 @@ function injectLayoutAndActionStyles() {
       opacity: 1 !important;
     }
 
-    /* Opacidade / fundo sólido nos modais de visualização e edição */
     #editSaleModalOverlay.modal-overlay,
     #viewSaleModalOverlay.modal-overlay,
     #viewStockProductModalOverlay.modal-overlay,
@@ -644,30 +636,28 @@ let rmaList = loadJsonKey(STORAGE_KEYS.RMA, DEFAULT_RMA);
 let finEntries = loadJsonKey(STORAGE_KEYS.FINANCE, DEFAULT_FINANCE);
 let sellerCommissionRates = loadJsonKey(STORAGE_KEYS.COMMISSIONS, {});
 
-// Estado dos filtros do Financeiro
-let finTypeFilter = 'todos';         // 'todos' | 'Receita' | 'Despesa'
-let finStatusFilter = 'todos';       // 'todos' | 'Pago' | 'Pendente'
-let finChannelFilter = 'todos';      // 'todos' | 'Venda Presencial' | 'Online / Nuvemshop'
-let finChannelSort = 'revenue_desc'; // 'revenue_desc' | 'orders_desc'
-let finSupplierFilter = 'todos';     // 'todos' ou nome do fornecedor
-let finSellerFilter = 'todos';       // 'todos' ou nome do vendedor
+let finTypeFilter = 'todos';
+let finStatusFilter = 'todos';
+let finChannelFilter = 'todos';
+let finChannelSort = 'revenue_desc';
+let finSupplierFilter = 'todos';
+let finSellerFilter = 'todos';
 
-// Estado dos filtros da aba de Clientes
-let clientSearchScope = 'all';       // 'all' | 'name' | 'phone' | 'order'
+let clientSearchScope = 'all';
 
-// Estado dos filtros segmentados do Estoque (estilo referência sem IMEI)
-let stockOnlyInStockFilter = 'no';      // 'no' | 'yes'
-let stockSupplierFilter = 'all';        // 'all' | 'yes' | 'no'
-let stockLowStockFilter = 'no';         // 'no' | 'yes'
-let stockFormatFilter = 'all';          // 'all' | 'decant' | 'bottle'
-let stockExpiryAlertFilter = 'all';     // 'all' | 'expiring'
-let stockHasCostFilter = 'all';         // 'all' | 'yes' | 'no'
+let stockOnlyInStockFilter = 'no';
+let stockSupplierFilter = 'all';
+let stockLowStockFilter = 'no';
+let stockFormatFilter = 'all';
+let stockExpiryAlertFilter = 'all';
+let stockHasCostFilter = 'all';
 
-// Estado da subaba "Consulta de Estoque" dentro de "Comercial" (somente leitura, sem custo/margem)
-let commercialCatalogFormatFilter = 'all';   // 'all' | 'decant' | 'bottle'
-let commercialCatalogOnlyAvailable = true;   // true | false
-let commercialCatalogMaxPrice = '';          // string numérica opcional
-let commercialCatalogSortBy = 'default';     // 'default' | 'price_asc' | 'price_desc'
+let commercialCatalogFormatFilter = 'all';
+let commercialCatalogOnlyAvailable = true;
+let commercialCatalogMaxPrice = '';
+let commercialCatalogSortBy = 'default';
+
+const fmtBRL = (val) => Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function isDecantProduct(prod) {
   if (!prod) return false;
@@ -838,8 +828,6 @@ function saveAll() {
   }
 }
 
-const fmtBRL = (val) => Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
 let toastTimeoutId = null;
 function showToast(msg) {
   const toast = document.getElementById('toast');
@@ -902,7 +890,7 @@ function initMobileSidebarToggle() {
 }
 
 // ============================================================================
-// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP (SEM POLLING DE 15s + CONECTADO)
+// SINCRONIZAÇÃO COM POSTGRESQL / NUVEMSHOP
 // ============================================================================
 let cloudKeepAliveTimerId = null;
 let isPullingCloudState = false;
@@ -1587,14 +1575,12 @@ function renderAccountsTable() {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Nenhum usuário adicional cadastrado no PostgreSQL.</td></tr>';
     return;
   }
-  const esc = typeof escapeHtml === 'function'
-    ? escapeHtml
-    : (v) => String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+  const esc = (v) => String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
   tbody.innerHTML = serverUsersList.map(acc => `
     <tr>
@@ -1646,6 +1632,7 @@ window.removeLoginAccount = async function (id) {
     showToast('Erro de conexão com o servidor.');
   }
 };
+
 window.closeAllGithubActionMenus = function () {
   document.querySelectorAll('.gm-gh-dropdown.open').forEach((menu) => {
     menu.classList.remove('open');
@@ -1731,10 +1718,13 @@ function renderAll() {
   safeCall('populateSelectDropdowns');
   safeCall('updateTaxSimulator');
   safeCall('updateUpgradeSimulator');
+  if (typeof window.atualizarVisaoGeralMR === 'function') {
+    window.atualizarVisaoGeralMR(window.__MR_EXTRATO_ITEMS__ || finEntries || []);
+  }
 }
 
 // ============================================================================
-// SUBABA "CONSULTA DE ESTOQUE" DENTRO DA ABA "COMERCIAL" (SEM EDIÇÃO / CUSTO / MARGEM)
+// SUBABA "CONSULTA DE ESTOQUE" DENTRO DA ABA "COMERCIAL"
 // ============================================================================
 function ensureCommercialStockSubtabInMenuAndSection() {
   const submenu = document.querySelector('.nav-dropdown .submenu');
@@ -3171,12 +3161,7 @@ function selectPdvSearchedProduct(prod) {
 }
 
 function getPdvAvailableProductsList() {
-  const source =
-    Array.isArray(typeof products !== 'undefined' ? products : null)
-      ? products
-      : Array.isArray(window.products)
-        ? window.products
-        : [];
+  const source = Array.isArray(products) ? products : [];
   return source.filter((p) => Number(p.qty ?? p.stock ?? 1) > 0);
 }
 
@@ -3221,9 +3206,7 @@ function renderPdvProductSearchResults(query = '') {
     const li = document.createElement('li');
     li.style.cssText =
       'padding:8px 10px; cursor:pointer; font-size:0.84rem; color:#f3f4f6; border-bottom:1px solid rgba(255,255,255,0.06);';
-    const precoFormatado = typeof fmtBRL === 'function'
-      ? fmtBRL(prod.price)
-      : `R$ ${Number(prod.price || 0).toFixed(2).replace('.', ',')}`;
+    const precoFormatado = fmtBRL(prod.price);
     const qtdDisp = prod.qty ?? prod.stock ?? '';
     li.textContent = qtdDisp !== ''
       ? `${prod.name} — ${precoFormatado} (${qtdDisp} un.)`
@@ -3268,10 +3251,10 @@ function initSalesAndPdv() {
   };
 
   document.getElementById('btnOpenPdvModal')?.addEventListener('click', () => {
-    if (typeof modalCart !== 'undefined') modalCart = [];
+    modalCart = [];
     const genDisc = document.getElementById('modalGeneralDiscount');
     if (genDisc) genDisc.value = '0';
-    if (typeof renderModalCart === 'function') renderModalCart();
+    renderModalCart();
     const shipMethod = document.getElementById('modalShippingMethod');
     if (shipMethod) shipMethod.value = 'Retirada na Loja';
     if (channelSelect) channelSelect.value = 'Loja';
@@ -3279,7 +3262,7 @@ function initSalesAndPdv() {
     const obs = document.getElementById('modalOrderObservation');
     if (obs) obs.value = '';
     const saleDate = document.getElementById('modalSaleDate');
-    if (saleDate && typeof getNowBrDateTime === 'function') saleDate.value = getNowBrDateTime();
+    if (saleDate) saleDate.value = getNowBrDateTime();
     if (searchInput) searchInput.value = '';
     if (prodSel) prodSel.value = '';
     if (priceInput) priceInput.value = '';
@@ -3292,7 +3275,7 @@ function initSalesAndPdv() {
   document.getElementById('btnClosePdvModal')?.addEventListener('click', () => pdvOverlay?.classList.remove('active'));
   document.getElementById('btnModalCancelSale')?.addEventListener('click', () => pdvOverlay?.classList.remove('active'));
   document.getElementById('modalGeneralDiscount')?.addEventListener('input', () => {
-    if (typeof renderModalCart === 'function') renderModalCart();
+    renderModalCart();
   });
 
   prodSel?.addEventListener('change', () => {
@@ -3304,12 +3287,8 @@ function initSalesAndPdv() {
 
   if (searchInput && !searchInput.dataset.bound) {
     searchInput.dataset.bound = 'true';
-    searchInput.addEventListener('focus', () => {
-      renderPdvProductSearchResults(searchInput.value);
-    });
-    searchInput.addEventListener('click', () => {
-      renderPdvProductSearchResults(searchInput.value);
-    });
+    searchInput.addEventListener('focus', () => renderPdvProductSearchResults(searchInput.value));
+    searchInput.addEventListener('click', () => renderPdvProductSearchResults(searchInput.value));
     searchInput.addEventListener('input', () => {
       if (prodSel) prodSel.value = '';
       renderPdvProductSearchResults(searchInput.value);
@@ -3331,166 +3310,124 @@ function initSalesAndPdv() {
     }
   });
 
-  if (addItemBtn && !addItemBtn.dataset.searchBound) {
-    addItemBtn.dataset.searchBound = 'true';
-    addItemBtn.addEventListener('click', () => {
-      const list = getPdvAvailableProductsList();
-      if (!prodSel?.value && searchInput?.value && list.length > 0) {
-        const normTyped = normalizePdvSearchText(searchInput.value);
-        const exactOrFirst =
-          list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
-          list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
-        if (exactOrFirst) {
-          selectPdvSearchedProduct(exactOrFirst);
-        }
-      }
-
-      setTimeout(() => {
-        if (searchInput) searchInput.value = '';
-        if (prodSel) prodSel.value = '';
-        if (priceInput) priceInput.value = '';
-        if (qtyInput) qtyInput.value = '1';
-        if (discountInput) discountInput.value = '0';
-        if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
-      }, 0);
-    }, true);
-  }
-
   if (channelSelect && !channelSelect.dataset.bound) {
     channelSelect.dataset.bound = 'true';
     syncChannelToNotes();
     channelSelect.addEventListener('change', syncChannelToNotes);
   }
 
-  if (confirmBtn && !confirmBtn.dataset.channelBound) {
-    confirmBtn.dataset.channelBound = 'true';
-    confirmBtn.addEventListener('click', () => {
-      const canal = syncChannelToNotes();
-      setTimeout(() => {
-        if (typeof sales !== 'undefined' && Array.isArray(sales) && sales.length > 0) {
-          const targetSale = sales.find((s) => s.contactChannel === undefined || s.contactChannel === null) || sales[0];
-          targetSale.contactChannel = canal;
-          targetSale.shippingNotes = `Canal: ${canal}`;
-          if (typeof persistLocalOnly === 'function') persistLocalOnly();
-          if (typeof renderSales === 'function') renderSales();
-        }
-      }, 50);
-    }, true);
-  }
-
-  document.getElementById('btnAddModalProduct')?.addEventListener('click', () => {
-    if (prodSel && !prodSel.value && searchInput?.value) {
-      const normTyped = normalizePdvSearchText(searchInput.value);
-      const list = getPdvAvailableProductsList();
-      const matched =
-        list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
-        list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
-      if (matched) {
-        let opt = Array.from(prodSel.options).find((o) => String(o.value) === String(matched.id));
-        if (!opt) {
-          opt = document.createElement('option');
-          opt.value = matched.id;
-          opt.textContent = matched.name;
-          opt.setAttribute('data-price', String(matched.price || 0));
-          prodSel.appendChild(opt);
-        }
-        prodSel.value = matched.id;
-        if (priceInput && !priceInput.value) {
-          priceInput.value = Number(matched.price || 0);
+  if (addItemBtn && !addItemBtn.dataset.mrBound) {
+    addItemBtn.dataset.mrBound = 'true';
+    addItemBtn.addEventListener('click', () => {
+      if (prodSel && !prodSel.value && searchInput?.value) {
+        const normTyped = normalizePdvSearchText(searchInput.value);
+        const list = getPdvAvailableProductsList();
+        const matched =
+          list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
+          list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
+        if (matched) {
+          selectPdvSearchedProduct(matched);
         }
       }
-    }
 
-    const prod = products.find((p) => String(p.id) === String(prodSel?.value || ''));
-    const qty = parseInt(document.getElementById('modalProductQty').value, 10) || 1;
-    if (!prod || qty > prod.qty) return showToast('Estoque insuficiente!');
-    const unitPrice = parseFloat(document.getElementById('modalProductDisplayPrice').value) || prod.price;
-    const discount = parseFloat(document.getElementById('modalProductDiscount').value) || 0;
-    modalCart.push({
-      prodId: prod.id,
-      name: prod.name,
-      qty,
-      unitPrice,
-      total: Math.max(0, unitPrice * qty - discount)
+      const prod = products.find((p) => String(p.id) === String(prodSel?.value || ''));
+      const qty = parseInt(qtyInput?.value, 10) || 1;
+      if (!prod || qty > prod.qty) return showToast('Estoque insuficiente!');
+      const unitPrice = parseFloat(priceInput?.value) || prod.price;
+      const discount = parseFloat(discountInput?.value) || 0;
+
+      modalCart.push({
+        prodId: prod.id,
+        name: prod.name,
+        qty,
+        unitPrice,
+        total: Math.max(0, unitPrice * qty - discount)
+      });
+      renderModalCart();
+
+      if (searchInput) searchInput.value = '';
+      if (prodSel) prodSel.value = '';
+      if (priceInput) priceInput.value = '';
+      if (qtyInput) qtyInput.value = '1';
+      if (discountInput) discountInput.value = '0';
+      if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
     });
-    renderModalCart();
+  }
 
-    if (searchInput) searchInput.value = '';
-    if (prodSel) prodSel.value = '';
-    if (priceInput) priceInput.value = '';
-    if (qtyInput) qtyInput.value = '1';
-    if (discountInput) discountInput.value = '0';
-    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
-  });
+  if (confirmBtn && !confirmBtn.dataset.mrBound) {
+    confirmBtn.dataset.mrBound = 'true';
+    confirmBtn.addEventListener('click', () => {
+      if (modalCart.length === 0) return showToast('Carrinho vazio!');
+      const canal = syncChannelToNotes();
+      const clientObj = clients.find((c) => c.cod === document.getElementById('modalClientSelect')?.value);
+      const grossSale = modalCart.reduce((acc, i) => acc + i.total, 0);
+      const generalDiscount = parseFloat(document.getElementById('modalGeneralDiscount')?.value) || 0;
+      const totalSale = Math.max(0, grossSale - generalDiscount);
+      const newId = String(9054500 + sales.length + 1);
+      const shippingMethod = document.getElementById('modalShippingMethod')?.value || 'Retirada na Loja';
+      const shippingNotes = document.getElementById('modalShippingNotes')?.value.trim() || `Canal: ${canal}`;
+      const observation = document.getElementById('modalOrderObservation')?.value.trim() || '';
+      const saleDateStr = document.getElementById('modalSaleDate')?.value || getNowBrDateTime();
 
-  document.getElementById('btnModalConfirmSale')?.addEventListener('click', () => {
-    if (modalCart.length === 0) return showToast('Carrinho vazio!');
-    const canal = syncChannelToNotes();
-    const clientObj = clients.find((c) => c.cod === document.getElementById('modalClientSelect').value);
-    const grossSale = modalCart.reduce((acc, i) => acc + i.total, 0);
-    const generalDiscount = parseFloat(document.getElementById('modalGeneralDiscount').value) || 0;
-    const totalSale = Math.max(0, grossSale - generalDiscount);
-    const newId = String(9054500 + sales.length + 1);
-    const shippingMethod = document.getElementById('modalShippingMethod').value;
-    const shippingNotes = document.getElementById('modalShippingNotes').value.trim() || `Canal: ${canal}`;
-    const observation = document.getElementById('modalOrderObservation').value.trim();
-    const saleDateStr = document.getElementById('modalSaleDate').value || getNowBrDateTime();
+      modalCart.forEach(item => {
+        const prod = products.find(p => p.id === item.prodId);
+        if (prod) { prod.qty = Math.max(0, prod.qty - item.qty); pushStockToNuvemshop(prod); }
+      });
 
-    modalCart.forEach(item => {
-      const prod = products.find(p => p.id === item.prodId);
-      if (prod) { prod.qty = Math.max(0, prod.qty - item.qty); pushStockToNuvemshop(prod); }
+      const isStorePickup = shippingMethod === 'Retirada na Loja';
+      const newSale = {
+        id: newId,
+        client: clientObj ? clientObj.name : 'CONSUMIDOR BALCÃO',
+        phone: clientObj ? clientObj.phone : '',
+        seller: document.getElementById('modalSellerSelect')?.value || (activeAccount?.displayName || activeAccount?.username || 'ADMIN'),
+        date: saleDateStr,
+        isoDate: new Date().toISOString().split('T')[0],
+        type: 'Venda Presencial',
+        contactChannel: canal,
+        shippingMethod,
+        shippingNotes,
+        trackingCode: '',
+        orderStatus: isStorePickup ? 'Entregue' : 'Em Separação',
+        observation,
+        shippingPacked: isStorePickup,
+        payment: document.getElementById('modalPayMethod')?.value || 'Pix',
+        discount: generalDiscount,
+        items: modalCart.map(i => `${i.name} (${i.qty}x)`).join(', '),
+        rawItems: modalCart.map(i => ({ productId: i.prodId, name: i.name, qty: i.qty, price: i.unitPrice })),
+        total: totalSale,
+        status: 'Concluído'
+      };
+
+      sales.unshift(newSale);
+      saveAll();
+      renderAll();
+      pdvOverlay?.classList.remove('active');
+      showToast(`Venda #${newId} concluída!`);
+      triggerNewShippingNotification(newSale);
     });
-
-    const isStorePickup = shippingMethod === 'Retirada na Loja';
-    const newSale = {
-      id: newId,
-      client: clientObj ? clientObj.name : 'CONSUMIDOR BALCÃO',
-      phone: clientObj ? clientObj.phone : '',
-      seller: document.getElementById('modalSellerSelect').value || (activeAccount?.displayName || activeAccount?.username || 'ADMIN'),
-      date: saleDateStr,
-      isoDate: new Date().toISOString().split('T')[0],
-      type: 'Venda Presencial',
-      contactChannel: canal,
-      shippingMethod,
-      shippingNotes,
-      trackingCode: '',
-      orderStatus: isStorePickup ? 'Entregue' : 'Em Separação',
-      observation,
-      shippingPacked: isStorePickup,
-      payment: document.getElementById('modalPayMethod').value,
-      discount: generalDiscount,
-      items: modalCart.map(i => `${i.name} (${i.qty}x)`).join(', '),
-      rawItems: modalCart.map(i => ({ productId: i.prodId, name: i.name, qty: i.qty, price: i.unitPrice })),
-      total: totalSale,
-      status: 'Concluído'
-    };
-
-    sales.unshift(newSale);
-    saveAll();
-    renderAll();
-    pdvOverlay.classList.remove('active');
-    showToast(`Venda #${newId} concluída!`);
-    triggerNewShippingNotification(newSale);
-  });
+  }
 
   const fastOverlay = document.getElementById('fastPdvModalOverlay');
   document.getElementById('btnOpenFastPdvModal')?.addEventListener('click', () => {
-    document.getElementById('fastPdvShippingMethod').value = 'Retirada na Loja';
-    document.getElementById('fastPdvShippingNotes').value = '';
-    document.getElementById('fastPdvObservation').value = '';
-    document.getElementById('fastPdvDiscount').value = '0';
+    if (document.getElementById('fastPdvShippingMethod')) document.getElementById('fastPdvShippingMethod').value = 'Retirada na Loja';
+    if (document.getElementById('fastPdvShippingNotes')) document.getElementById('fastPdvShippingNotes').value = '';
+    if (document.getElementById('fastPdvObservation')) document.getElementById('fastPdvObservation').value = '';
+    if (document.getElementById('fastPdvDiscount')) document.getElementById('fastPdvDiscount').value = '0';
     updateFastPdvTotal();
-    fastOverlay.classList.add('active');
+    fastOverlay?.classList.add('active');
   });
-  document.getElementById('btnCloseFastPdv')?.addEventListener('click', () => fastOverlay.classList.remove('active'));
-  document.getElementById('btnCancelFastPdv')?.addEventListener('click', () => fastOverlay.classList.remove('active'));
+  document.getElementById('btnCloseFastPdv')?.addEventListener('click', () => fastOverlay?.classList.remove('active'));
+  document.getElementById('btnCancelFastPdv')?.addEventListener('click', () => fastOverlay?.classList.remove('active'));
 
   const fastSel = document.getElementById('fastPdvItemSelect');
   fastSel?.addEventListener('change', () => {
     const isCustom = fastSel.value === 'CUSTOM';
-    document.getElementById('fastPdvCustomDescGroup').style.display = isCustom ? 'block' : 'none';
+    const customGrp = document.getElementById('fastPdvCustomDescGroup');
+    if (customGrp) customGrp.style.display = isCustom ? 'block' : 'none';
     const opt = fastSel.options[fastSel.selectedIndex];
-    document.getElementById('fastPdvPrice').value = !isCustom && opt ? (opt.getAttribute('data-price') || '0') : '';
+    if (document.getElementById('fastPdvPrice')) {
+      document.getElementById('fastPdvPrice').value = !isCustom && opt ? (opt.getAttribute('data-price') || '0') : '';
+    }
     updateFastPdvTotal();
   });
 
@@ -3505,10 +3442,10 @@ function initSalesAndPdv() {
     const discount = parseFloat(document.getElementById('fastPdvDiscount').value) || 0;
     const newId = String(9054500 + sales.length + 1);
     const prod = products.find(p => p.id === fastSel.value);
-    const shippingMethod = document.getElementById('fastPdvShippingMethod').value;
-    const shippingNotes = document.getElementById('fastPdvShippingNotes').value.trim();
-    const observation = document.getElementById('fastPdvObservation').value.trim();
-    const itemDesc = prod ? `${prod.name} (${qty}x)` : `${document.getElementById('fastPdvCustomDesc').value} (${qty}x)`;
+    const shippingMethod = document.getElementById('fastPdvShippingMethod')?.value || 'Retirada na Loja';
+    const shippingNotes = document.getElementById('fastPdvShippingNotes')?.value.trim() || '';
+    const observation = document.getElementById('fastPdvObservation')?.value.trim() || '';
+    const itemDesc = prod ? `${prod.name} (${qty}x)` : `${document.getElementById('fastPdvCustomDesc')?.value || 'Item Avulso'} (${qty}x)`;
 
     if (prod) { prod.qty = Math.max(0, prod.qty - qty); pushStockToNuvemshop(prod); }
 
@@ -3516,7 +3453,7 @@ function initSalesAndPdv() {
     const newSale = {
       id: newId,
       client: 'CONSUMIDOR BALCÃO',
-      seller: document.getElementById('fastPdvSeller').value,
+      seller: document.getElementById('fastPdvSeller')?.value || 'ADMIN',
       date: getNowBrDateTime(),
       isoDate: new Date().toISOString().split('T')[0],
       type: 'Venda Presencial',
@@ -3526,10 +3463,10 @@ function initSalesAndPdv() {
       orderStatus: isStorePickup ? 'Entregue' : 'Em Separação',
       observation,
       shippingPacked: isStorePickup,
-      payment: document.getElementById('fastPdvPayMethod').value,
+      payment: document.getElementById('fastPdvPayMethod')?.value || 'Pix',
       discount,
       items: itemDesc,
-      rawItems: prod ? [{ productId: prod.id, name: prod.name, qty, price }] : [{ name: document.getElementById('fastPdvCustomDesc').value || 'Item Avulso', qty, price }],
+      rawItems: prod ? [{ productId: prod.id, name: prod.name, qty, price }] : [{ name: document.getElementById('fastPdvCustomDesc')?.value || 'Item Avulso', qty, price }],
       total: Math.max(0, qty * price - discount),
       status: 'Concluído'
     };
@@ -3537,7 +3474,7 @@ function initSalesAndPdv() {
     sales.unshift(newSale);
     saveAll();
     renderAll();
-    fastOverlay.classList.remove('active');
+    fastOverlay?.classList.remove('active');
     showToast(`Venda Express #${newId} registrada!`);
     triggerNewShippingNotification(newSale);
   });
@@ -3559,7 +3496,6 @@ function initSalesAndPdv() {
 // ============================================================================
 function getFinanceSafeEsc() {
   if (typeof escapeHtml === 'function') return escapeHtml;
-  if (typeof esc === 'function') return esc;
   return (v) => String(v ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -3912,7 +3848,6 @@ function renderGithubPencilActionButton(saleId) {
   `;
 }
 
-// Menu "Ações ▾" específico do Estoque: Visualizar, Editar, Gerar Etiqueta e Apagar
 window.toggleStockProductMenu = function (event, prodId) {
   event.stopPropagation();
   const menuId = `gmStockMenu_${String(prodId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
@@ -3950,68 +3885,6 @@ window.toggleStockProductMenu = function (event, prodId) {
     positionGithubMenu(menu, event.currentTarget);
   }
 };
-
-function renderClientsFilteredTail(filtered, matchingOrdersBySearch, clientSearchScope, tbody) {
-  const safeEsc = (v) => {
-    if (typeof escapeHtml === 'function') return escapeHtml(v);
-    if (typeof esc === 'function') return esc(v);
-    return String(v ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1.2rem;">Nenhum cliente ou pedido encontrado para o filtro.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = filtered.map(c => {
-    const clientOrders = getClientSalesHistory(c);
-    const lastOrder = clientOrders[0];
-    const age = calculateAgeFromBirthDate(c.birthDate);
-    const bdayBadge = isBirthdayToday(c.birthDate)
-      ? `<span class="badge-tag badge-warning" style="margin-left:0.35rem;">🎂 Hoje!</span>`
-      : '';
-    const birthLine = c.birthDate
-      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${safeEsc(formatDateSafe(c.birthDate))}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
-      : '';
-    const addrLine = formatFullClientAddress(c);
-    const orderInfoLine = lastOrder
-      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${safeEsc(lastOrder.id)}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
-      : '';
-
-    return `
-      <tr>
-        <td><strong>${safeEsc(c.cod)}</strong></td>
-        <td>
-          <strong>${safeEsc(c.name)}</strong>
-          ${birthLine}
-          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${safeEsc(addrLine)}</div>` : ''}
-          ${orderInfoLine}
-        </td>
-        <td style="white-space:nowrap;">${safeEsc(c.cpf || '-')}</td>
-        <td style="white-space:nowrap;">${safeEsc(c.phone || '-')}</td>
-        <td>${c.notes ? `<span style="color:#fbbf24;">${safeEsc(c.notes)}</span>` : '<span style="color:#9ca3af;">-</span>'}</td>
-        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${safeEsc(c.category || 'Cliente Final')}</span></td>
-        <td style="white-space:nowrap;">
-          <div class="gm-gh-action-wrap">
-            <button type="button"
-              class="gm-gh-pencil-btn"
-              title="Ações do cliente"
-              aria-label="Ações do cliente"
-              onclick="toggleClientActionMenu(event, '${safeEsc(c.cod)}')">
-              <span>Ações</span>
-              <i class="ph ph-caret-down" style="font-size:13px; color:#9ca3af;"></i>
-            </button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join('');
-}
 
 window.openNewProductModal = function () {
   const overlay = document.getElementById('productModalOverlay');
@@ -4144,7 +4017,7 @@ window.openViewStockProductModal = function (prodId) {
 };
 
 // ============================================================================
-// MODAL DE VISUALIZAÇÃO AMPLA DA VENDA (COM FUNDO OPACO PARA ALTA LEITURA)
+// MODAL DE VISUALIZAÇÃO AMPLA DA VENDA
 // ============================================================================
 function ensureViewSaleModal() {
   if (document.getElementById('viewSaleModalOverlay')) return;
@@ -4250,7 +4123,7 @@ function initViewSaleModule() {
 }
 
 // ============================================================================
-// MODAL DE EDIÇÃO DE VENDA LANÇADA (PADRÃO DOS DEMAIS MODAIS + CORES POR BLOCO)
+// MODAL DE EDIÇÃO DE VENDA LANÇADA
 // ============================================================================
 function ensureEditSaleModalStructure() {
   let overlay = document.getElementById('editSaleModalOverlay');
@@ -4634,34 +4507,34 @@ window.quickAddToPdv = function (prodId) {
   const prod = products.find(p => p.id === prodId);
   if (!prod || prod.qty <= 0) return;
   modalCart = [{ prodId: prod.id, name: prod.name, qty: 1, unitPrice: prod.price, total: prod.price }];
-  document.getElementById('modalGeneralDiscount').value = '0';
+  if (document.getElementById('modalGeneralDiscount')) document.getElementById('modalGeneralDiscount').value = '0';
   renderModalCart();
-  document.getElementById('modalShippingMethod').value = 'Retirada na Loja';
-  document.getElementById('modalShippingNotes').value = '';
-  document.getElementById('modalOrderObservation').value = '';
-  document.getElementById('modalSaleDate').value = getNowBrDateTime();
-  document.getElementById('pdvModalOverlay').classList.add('active');
+  if (document.getElementById('modalShippingMethod')) document.getElementById('modalShippingMethod').value = 'Retirada na Loja';
+  if (document.getElementById('modalShippingNotes')) document.getElementById('modalShippingNotes').value = '';
+  if (document.getElementById('modalOrderObservation')) document.getElementById('modalOrderObservation').value = '';
+  if (document.getElementById('modalSaleDate')) document.getElementById('modalSaleDate').value = getNowBrDateTime();
+  document.getElementById('pdvModalOverlay')?.classList.add('active');
 };
 
 function initQuotesModule() {
   const overlay = document.getElementById('quoteModalOverlay');
-  document.getElementById('btnOpenNewQuoteModal')?.addEventListener('click', () => { quoteCart = []; renderQuoteCart(); overlay.classList.add('active'); });
-  document.getElementById('btnCloseQuoteModal')?.addEventListener('click', () => overlay.classList.remove('active'));
-  document.getElementById('btnCancelQuoteModal')?.addEventListener('click', () => overlay.classList.remove('active'));
+  document.getElementById('btnOpenNewQuoteModal')?.addEventListener('click', () => { quoteCart = []; renderQuoteCart(); overlay?.classList.add('active'); });
+  document.getElementById('btnCloseQuoteModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+  document.getElementById('btnCancelQuoteModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
   document.getElementById('btnAddQuoteItem')?.addEventListener('click', () => {
-    const prod = products.find(p => p.id === document.getElementById('quoteProductSelect').value);
-    const qty = parseInt(document.getElementById('quoteProductQty').value, 10) || 1;
+    const prod = products.find(p => p.id === document.getElementById('quoteProductSelect')?.value);
+    const qty = parseInt(document.getElementById('quoteProductQty')?.value, 10) || 1;
     if (!prod) return;
     quoteCart.push({ prodId: prod.id, name: prod.name, qty, price: prod.price });
     renderQuoteCart();
   });
   document.getElementById('btnSaveQuote')?.addEventListener('click', () => {
-    const clientName = document.getElementById('quoteClientName').value.trim().toUpperCase();
+    const clientName = document.getElementById('quoteClientName')?.value.trim().toUpperCase();
     if (!clientName || quoteCart.length === 0) return showToast('Preencha cliente e itens!');
     const gross = quoteCart.reduce((acc, i) => acc + i.price * i.qty, 0);
-    const disc = parseFloat(document.getElementById('quoteTradeInVal').value) || 0;
-    quotes.unshift({ cod: 'ORC-' + (501 + quotes.length), date: new Date().toLocaleDateString('pt-BR'), validUntil: '3 dias', clientName, clientPhone: document.getElementById('quoteClientPhone').value, seller: document.getElementById('quoteSellerSelect').value, items: [...quoteCart], tradeInVal: disc, netTotal: Math.max(0, gross - disc), status: 'Aberto' });
-    saveAll(); renderQuotes(); overlay.classList.remove('active'); showToast('Orçamento salvo!');
+    const disc = parseFloat(document.getElementById('quoteTradeInVal')?.value) || 0;
+    quotes.unshift({ cod: 'ORC-' + (501 + quotes.length), date: new Date().toLocaleDateString('pt-BR'), validUntil: '3 dias', clientName, clientPhone: document.getElementById('quoteClientPhone')?.value || '', seller: document.getElementById('quoteSellerSelect')?.value || 'ADMIN', items: [...quoteCart], tradeInVal: disc, netTotal: Math.max(0, gross - disc), status: 'Aberto' });
+    saveAll(); renderQuotes(); overlay?.classList.remove('active'); showToast('Orçamento salvo!');
   });
 }
 
@@ -4702,48 +4575,48 @@ function initWarrantiesAndFiscalModule() {
 
   document.getElementById('btnOpenNewWarrantyModal')?.addEventListener('click', () => {
     form?.reset();
-    document.getElementById('warStartDate').value = new Date().toISOString().split('T')[0];
-    overlay.classList.add('active');
+    if (document.getElementById('warStartDate')) document.getElementById('warStartDate').value = new Date().toISOString().split('T')[0];
+    overlay?.classList.add('active');
   });
 
-  document.getElementById('btnCloseWarrantyModal')?.addEventListener('click', () => overlay.classList.remove('active'));
-  document.getElementById('btnCancelWarrantyModal')?.addEventListener('click', () => overlay.classList.remove('active'));
+  document.getElementById('btnCloseWarrantyModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+  document.getElementById('btnCancelWarrantyModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
 
   saleSel?.addEventListener('change', () => {
     const s = sales.find(item => String(item.id) === String(saleSel.value));
     if (s) {
-      document.getElementById('warClientName').value = s.client || '';
-      document.getElementById('warClientPhone').value = s.phone || '';
-      document.getElementById('warProductModel').value = s.items || '';
+      if (document.getElementById('warClientName')) document.getElementById('warClientName').value = s.client || '';
+      if (document.getElementById('warClientPhone')) document.getElementById('warClientPhone').value = s.phone || '';
+      if (document.getElementById('warProductModel')) document.getElementById('warProductModel').value = s.items || '';
     }
   });
 
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
     const termSel = document.getElementById('warTermSelect');
-    const selectedOpt = termSel.options[termSel.selectedIndex];
+    const selectedOpt = termSel?.options[termSel.selectedIndex];
     const days = parseInt(selectedOpt?.getAttribute('data-days'), 10) || 90;
-    const saleId = saleSel.value || 'AVULSO';
+    const saleId = saleSel?.value || 'AVULSO';
     const linkedSale = sales.find(item => String(item.id) === String(saleId));
 
     const newWarranty = {
       cod: 'GAR-' + (1001 + warranties.length),
       saleId,
-      clientName: document.getElementById('warClientName').value.trim().toUpperCase(),
-      clientPhone: document.getElementById('warClientPhone').value.trim(),
-      deviceModel: document.getElementById('warProductModel').value.trim(),
-      imei: document.getElementById('warBatchCode').value.trim() || 'AUTENTICADO',
-      term: termSel.value,
-      startDate: document.getElementById('warStartDate').value,
+      clientName: document.getElementById('warClientName')?.value.trim().toUpperCase() || '',
+      clientPhone: document.getElementById('warClientPhone')?.value.trim() || '',
+      deviceModel: document.getElementById('warProductModel')?.value.trim() || '',
+      imei: document.getElementById('warBatchCode')?.value.trim() || 'AUTENTICADO',
+      term: termSel?.value || '90 dias',
+      startDate: document.getElementById('warStartDate')?.value || new Date().toISOString().split('T')[0],
       days,
       value: linkedSale ? linkedSale.total : 0,
-      invoiceNumber: document.getElementById('warInvoiceNumber').value.trim() || 'Cupom Balcão'
+      invoiceNumber: document.getElementById('warInvoiceNumber')?.value.trim() || 'Cupom Balcão'
     };
 
     warranties.unshift(newWarranty);
     saveAll();
     renderWarranties();
-    overlay.classList.remove('active');
+    overlay?.classList.remove('active');
     showToast(`Certificado de garantia ${newWarranty.cod} emitido!`);
   });
 }
@@ -4781,14 +4654,18 @@ function initSimulators() {
     document.querySelectorAll('.rate-input').forEach(inp => { cardRates[parseInt(inp.dataset.idx, 10)] = parseFloat(inp.value) || 0; });
     saveAll(); updateTaxSimulator(); showToast('Taxas salvas!');
   });
-  document.getElementById('btnCopyTaxMsg')?.addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('taxWhatsappPreview').textContent); showToast('Copiado!'); });
+  document.getElementById('btnCopyTaxMsg')?.addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('taxWhatsappPreview')?.textContent || ''); showToast('Copiado!'); });
 
   document.getElementById('upgTargetStockSelect')?.addEventListener('change', (e) => {
     const prod = products.find(p => p.id === e.target.value);
-    if (prod) { document.getElementById('upgTargetModel').value = prod.name; document.getElementById('upgTargetPrice').value = prod.price; updateUpgradeSimulator(); }
+    if (prod) {
+      if (document.getElementById('upgTargetModel')) document.getElementById('upgTargetModel').value = prod.name;
+      if (document.getElementById('upgTargetPrice')) document.getElementById('upgTargetPrice').value = prod.price;
+      updateUpgradeSimulator();
+    }
   });
   ['upgTargetModel', 'upgTargetPrice', 'upgTradeInModel', 'upgTradeInBase', 'upgCashDown'].forEach(id => document.getElementById(id)?.addEventListener('input', updateUpgradeSimulator));
-  document.getElementById('btnCopyUpgradeMsg')?.addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('upgWhatsappPreview').textContent); showToast('Proposta copiada!'); });
+  document.getElementById('btnCopyUpgradeMsg')?.addEventListener('click', () => { navigator.clipboard?.writeText(document.getElementById('upgWhatsappPreview')?.textContent || ''); showToast('Proposta copiada!'); });
 }
 
 function updateTaxSimulator() {
@@ -4823,7 +4700,7 @@ function updateUpgradeSimulator() {
 }
 
 // ============================================================================
-// MÓDULO DE CLIENTES COMPLETO (BUSCA POR NOME/NÚMERO/PEDIDO, NASCIMENTO & CEP)
+// MÓDULO DE CLIENTES COMPLETO
 // ============================================================================
 function normalizeDigits(val = '') {
   return String(val || '').replace(/\D/g, '');
@@ -5063,6 +4940,7 @@ function ensureClientFormAndViewModals() {
       if (cepInp) cepInp.value = `${digits.slice(0, 5)}-${digits.slice(5)}`;
       try {
         const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        if (!res.ok) throw new Error('HTTP error');
         const data = await res.json();
         if (data && !data.erro) {
           if (data.logradouro && !document.getElementById('clientFormStreet').value) {
@@ -5239,13 +5117,13 @@ window.openViewClientModal = function (cod) {
       <div class="gm-view-box"><small>Categoria</small><strong>${c.category || 'Cliente Final'}</strong></div>
       <div class="gm-view-box"><small>Compras (${clientSales.length})</small><strong style="color:#34d399 !important;">${fmtBRL(totalSpent)}</strong></div>
     </div>
-    <div class="gm-view-box" style="margin-bottom:0.75rem;">
-      <small>Endereço</small>
+    <div class="gm-view-box" style="margin-bottom:0.65rem;">
+      <small>Endereço Completo</small>
       <strong>${fullAddr}</strong>
     </div>
-    <div class="gm-view-box" style="margin-bottom:0.75rem;">
-      <small>Observações</small>
-      <strong>${c.notes || 'Nenhuma observação.'}</strong>
+    <div class="gm-view-box" style="margin-bottom:0.65rem;">
+      <small>Preferências / Observações</small>
+      <strong>${c.notes || 'Nenhuma observação'}</strong>
     </div>
     <div class="gm-view-box">
       <small>Histórico de Pedidos do Cliente</small>
@@ -5265,11 +5143,27 @@ window.openViewClientModal = function (cod) {
   if (btnSell) {
     btnSell.onclick = () => {
       document.getElementById('viewClientModalOverlay')?.classList.remove('active');
-      selectClientForSale(c.cod);
+      sellToClientByCod(c.cod);
     };
   }
 
   document.getElementById('viewClientModalOverlay')?.classList.add('active');
+};
+
+window.sellToClientByCod = function (cod) {
+  const c = clients.find(item => item.cod === cod);
+  if (!c) return;
+  modalCart = [];
+  if (document.getElementById('modalGeneralDiscount')) document.getElementById('modalGeneralDiscount').value = '0';
+  renderModalCart();
+  const clientSel = document.getElementById('modalClientSelect');
+  if (clientSel) clientSel.value = c.cod;
+  if (document.getElementById('modalShippingMethod')) document.getElementById('modalShippingMethod').value = 'Retirada na Loja';
+  if (document.getElementById('modalShippingNotes')) document.getElementById('modalShippingNotes').value = formatFullClientAddress(c);
+  if (document.getElementById('modalOrderObservation')) document.getElementById('modalOrderObservation').value = '';
+  if (document.getElementById('modalSaleDate')) document.getElementById('modalSaleDate').value = getNowBrDateTime();
+  document.getElementById('pdvModalOverlay')?.classList.add('active');
+  showToast(`Cliente ${c.name} selecionado no PDV!`);
 };
 
 window.deleteClientRecord = function (cod) {
@@ -5279,7 +5173,7 @@ window.deleteClientRecord = function (cod) {
   clients = clients.filter(item => item.cod !== cod);
   saveAll();
   renderAll();
-  showToast(`Cliente "${c.name}" removido.`);
+  showToast(`Cliente "${c.name}" excluído.`);
 };
 
 window.toggleClientActionMenu = function (event, cod) {
@@ -5302,7 +5196,7 @@ window.toggleClientActionMenu = function (event, cod) {
         <i class="ph ph-pencil-simple" style="color:#60a5fa; font-size:15px;"></i>
         <span>Editar</span>
       </button>
-      <button type="button" class="gm-gh-dropdown-item" onclick="closeAllGithubActionMenus(); selectClientForSale('${cod}')">
+      <button type="button" class="gm-gh-dropdown-item" onclick="closeAllGithubActionMenus(); sellToClientByCod('${cod}')">
         <i class="ph ph-shopping-cart" style="color:#fbbf24; font-size:15px;"></i>
         <span>Vender</span>
       </button>
@@ -5324,78 +5218,94 @@ function initClientsModule() {
   ensureClientSearchCustomBar();
   ensureClientFormAndViewModals();
 
-  if (typeof state === 'object' && state && !state.clients) {
-    state.clients = clients;
-  }
-
-  const legacyOverlay = document.getElementById('clientModalOverlay');
-  const openBtn = document.getElementById('btnOpenClientModal');
-
-  const openClientCreationModal = () => {
-    ensureClientFormAndViewModals();
-
-    const formModal = document.getElementById('clientFormModalOverlay');
-    if (formModal) {
-      document.getElementById('clientEditCod').value = '';
-      document.getElementById('clientFormModalTitle').textContent = 'Cadastrar Cliente';
-      document.getElementById('formClientFull')?.reset();
-      const agePreview = document.getElementById('clientFormAgePreview');
-      const addrPreview = document.getElementById('clientFormAddressPreview');
-      if (agePreview) agePreview.textContent = 'Data de nascimento não informada.';
-      if (addrPreview) addrPreview.innerHTML = 'Sem endereço preenchido.';
-
-      formModal.classList.add('active');
-      formModal.style.display = 'flex';
-      setTimeout(() => document.getElementById('clientFormName')?.focus(), 30);
-      return;
-    }
-
-    if (legacyOverlay) {
-      legacyOverlay.classList.add('active');
-      legacyOverlay.style.display = 'flex';
-    }
-  };
-
-  window.openNewClientModal = openClientCreationModal;
-
-  if (openBtn && !openBtn.dataset.newClientBound) {
-    openBtn.dataset.newClientBound = 'true';
-    openBtn.addEventListener('click', (e) => {
+  const btnNew = document.getElementById('btnOpenNewClientModal');
+  if (btnNew && !btnNew.dataset.gmBound) {
+    btnNew.dataset.gmBound = 'true';
+    btnNew.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      openClientCreationModal();
+      openNewClientModal();
     }, true);
   }
 
-  document.getElementById('btnCloseClientModal')?.addEventListener('click', () => legacyOverlay?.classList.remove('active'));
-  document.getElementById('btnCancelClientModal')?.addEventListener('click', () => legacyOverlay?.classList.remove('active'));
-  document.getElementById('formNewClient')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    clients.unshift({
-      cod: 'CLI-' + String(clients.length + 1).padStart(3, '0'),
-      name: document.getElementById('newClientName').value.trim().toUpperCase(),
-      cpf: document.getElementById('newClientCpf').value.trim(),
-      phone: document.getElementById('newClientPhone').value.trim(),
-      category: document.getElementById('newClientCategory').value,
-      notes: document.getElementById('newClientNotes').value.trim()
-    });
-    saveAll();
-    renderAll();
-    legacyOverlay?.classList.remove('active');
-    showToast('Cliente cadastrado!');
-  });
+  const searchInp = document.getElementById('clientSearchInput');
+  if (searchInp && !searchInp.dataset.gmBound) {
+    searchInp.dataset.gmBound = 'true';
+    searchInp.addEventListener('input', renderClients);
+  }
 
-  document.getElementById('clientSearchInput')?.addEventListener('input', renderClients);
-  document.getElementById('clientCategoryFilter')?.addEventListener('change', renderClients);
+  const catSel = document.getElementById('clientCategoryFilter');
+  if (catSel && !catSel.dataset.gmBound) {
+    catSel.dataset.gmBound = 'true';
+    catSel.addEventListener('change', renderClients);
+  }
 }
 
 function renderClients() {
   ensureClientSearchCustomBar();
-  ensureClientFormAndViewModals();
+  const tbody = document.getElementById('tableClientsList');
+  if (!tbody) return;
 
+  const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
+  const term = rawTerm.toLowerCase();
+  const digitsTerm = normalizeDigits(rawTerm);
+  const cat = document.getElementById('clientCategoryFilter')?.value || 'todos';
+
+  const matchingOrdersBySearch = !term
+    ? []
+    : sales.filter(s => {
+        const idStr = String(s.id || '').toLowerCase();
+        const clientStr = String(s.client || '').toLowerCase();
+        const phoneStr = normalizeDigits(s.phone);
+        const itemsStr = String(s.items || '').toLowerCase();
+        if (clientSearchScope === 'order') {
+          return idStr.includes(term);
+        }
+        if (clientSearchScope === 'phone') {
+          return Boolean(digitsTerm && phoneStr.includes(digitsTerm));
+        }
+        if (clientSearchScope === 'name') {
+          return clientStr.includes(term);
+        }
+        return idStr.includes(term)
+          || clientStr.includes(term)
+          || itemsStr.includes(term)
+          || Boolean(digitsTerm && phoneStr.includes(digitsTerm));
+      });
+
+  const filtered = clients.filter(c => {
+    const matchCat = cat === 'todos' || c.category === cat;
+    if (!matchCat) return false;
+    if (!term) return true;
+
+    const nameMatch = String(c.name || '').toLowerCase().includes(term);
+    const cpfMatch = String(c.cpf || '').toLowerCase().includes(term);
+    const codMatch = String(c.cod || '').toLowerCase().includes(term);
+    const phoneMatch = Boolean(digitsTerm && normalizeDigits(c.phone).includes(digitsTerm))
+      || String(c.phone || '').toLowerCase().includes(term);
+
+    const clientOrders = getClientSalesHistory(c);
+    const orderMatch = clientOrders.some(s =>
+      String(s.id || '').toLowerCase().includes(term)
+      || String(s.items || '').toLowerCase().includes(term)
+    );
+
+    if (clientSearchScope === 'name') return nameMatch || cpfMatch || codMatch;
+    if (clientSearchScope === 'phone') return phoneMatch;
+    if (clientSearchScope === 'order') return orderMatch;
+    return nameMatch || cpfMatch || codMatch || phoneMatch || orderMatch;
+  });
+
+  renderClientsFilteredTail(filtered, matchingOrdersBySearch, clientSearchScope, tbody);
+}
+
+// ============================================================================
+// MÓDULO DE ESTOQUE COMPLETO
+// ============================================================================
+function renderStockFilteredTail(filtered, tbody) {
+  const canManage = hasStockAccess();
   const safeEsc = (v) => {
     if (typeof escapeHtml === 'function') return escapeHtml(v);
-    if (typeof esc === 'function') return esc(v);
     return String(v ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -5404,951 +5314,825 @@ function renderClients() {
       .replace(/'/g, '&#39;');
   };
 
-  const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
-  const term = rawTerm.toLowerCase();
-  const termDigits = normalizeDigits(rawTerm);
-  const cat = document.getElementById('clientCategoryFilter')?.value || 'todos';
-
-  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setTxt('metricTotalPessoas', clients.length);
-  setTxt('metricTotalClientes', clients.length);
-  setTxt('metricClientesVip', clients.filter(c => c.category === 'VIP / Recorrente').length);
-
-  const matchingOrdersBySearch = rawTerm
-    ? sales.filter(s => {
-        const orderIdStr = String(s.id || '').toLowerCase();
-        const cleanTerm = term.replace(/^#/, '');
-        return Boolean(cleanTerm && orderIdStr.includes(cleanTerm));
-      })
-    : [];
-
-  const filtered = clients.filter(c => {
-    const matchCat = cat === 'todos' || c.category === cat;
-    if (!matchCat) return false;
-    if (!rawTerm) return true;
-
-    const cName = String(c.name || '').toLowerCase();
-    const cCpf = String(c.cpf || '').toLowerCase();
-    const cCod = String(c.cod || '').toLowerCase();
-    const cPhoneDigits = normalizeDigits(c.phone);
-    const clientOrders = getClientSalesHistory(c);
-    const matchedOrderForClient = clientOrders.some(s =>
-      matchingOrdersBySearch.some(mo => String(mo.id) === String(s.id))
-    );
-
-    const byName = cName.includes(term) || cCpf.includes(term) || cCod.includes(term);
-    const byPhone = Boolean(termDigits && cPhoneDigits.includes(termDigits));
-    const byOrder = matchedOrderForClient;
-
-    if (clientSearchScope === 'name') return byName;
-    if (clientSearchScope === 'phone') return byPhone;
-    if (clientSearchScope === 'order') return byOrder;
-    return byName || byPhone || byOrder;
-  });
-
-  const tbody = document.getElementById('tableClientsDetailed') || document.getElementById('tableClientsList');
-  if (!tbody) return;
-
-  if (filtered.length === 0 && matchingOrdersBySearch.length > 0 && clientSearchScope !== 'name' && clientSearchScope !== 'phone') {
-    tbody.innerHTML = matchingOrdersBySearch.map(ord => `
-      <tr>
-        <td><span class="badge-tag badge-warning">PEDIDO #${safeEsc(ord.id)}</span></td>
-        <td>
-          <strong>${safeEsc(ord.client || 'CONSUMIDOR BALCÃO')}</strong>
-          <div style="font-size:0.74rem; color:#9ca3af;">${safeEsc(ord.items || '-')} • ${safeEsc(ord.date || '')}</div>
-        </td>
-        <td>${safeEsc(ord.phone || '-')}</td>
-        <td><span class="badge-tag badge-info">${safeEsc(ord.type || 'Venda')}</span></td>
-        <td><strong style="color:#34d399;">${fmtBRL(ord.total)}</strong></td>
-        <td style="white-space:nowrap;">
-          <button type="button" class="btn-sm btn-blue" onclick="openViewSaleModal('${safeEsc(ord.id)}')">
-            <i class="ph ph-eye"></i> Ver Pedido
-          </button>
-        </td>
-      </tr>
-    `).join('');
-    return;
-  }
-
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1.2rem;">Nenhum cliente ou pedido encontrado para o filtro.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:1.25rem;">Nenhum produto encontrado com os filtros selecionados.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = filtered.map(c => {
-    const clientOrders = getClientSalesHistory(c);
-    const lastOrder = clientOrders[0];
-    const age = calculateAgeFromBirthDate(c.birthDate);
-    const bdayBadge = isBirthdayToday(c.birthDate)
-      ? `<span class="badge-tag badge-warning" style="margin-left:0.35rem;">🎂 Hoje!</span>`
-      : '';
-    const birthLine = c.birthDate
-      ? `<div style="font-size:0.73rem; color:#cbd5e1; margin-top:2px;"><i class="ph ph-cake"></i> Nasc.: ${safeEsc(formatDateSafe(c.birthDate))}${age !== null ? ` (${age} anos)` : ''}${bdayBadge}</div>`
-      : '';
-    const addrLine = formatFullClientAddress(c);
-    const orderInfoLine = lastOrder
-      ? `<div style="font-size:0.73rem; color:#60a5fa; margin-top:2px;"><i class="ph ph-receipt"></i> Último pedido: <strong>#${safeEsc(lastOrder.id)}</strong> (${clientOrders.length} compra${clientOrders.length > 1 ? 's' : ''})</div>`
-      : '';
+  tbody.innerHTML = filtered.map(p => {
+    const qtyNum = Number(p.qty) || 0;
+    const isDecant = isDecantProduct(p);
+    const formatBadge = isDecant
+      ? `<span class="badge-tag badge-warning">Decant</span>`
+      : `<span class="badge-tag badge-info">Frasco Completo</span>`;
+    const expiryBadge = renderCriticalExpiryBadge(p.expiry);
 
     return `
       <tr>
-        <td><strong>${safeEsc(c.cod)}</strong></td>
+        <td><strong>${safeEsc(p.id)}</strong></td>
         <td>
-          <strong>${safeEsc(c.name)}</strong>
-          ${birthLine}
-          ${addrLine ? `<div style="font-size:0.73rem; color:#9ca3af; margin-top:2px;"><i class="ph ph-map-pin"></i> ${safeEsc(addrLine)}</div>` : ''}
-          ${orderInfoLine}
-          ${c.notes ? `<div style="font-size:0.72rem; color:#fbbf24; margin-top:2px;">${safeEsc(c.notes)}</div>` : ''}
+          <strong>${safeEsc(p.name)}</strong>
+          <div style="margin-top:0.2rem;">${formatBadge}</div>
         </td>
-        <td style="white-space:nowrap;">${safeEsc(c.phone || '-')}</td>
-        <td><span class="badge-tag ${c.category === 'VIP / Recorrente' ? 'badge-warning' : 'badge-info'}">${safeEsc(c.category)}</span></td>
-        <td><strong style="color:#34d399;">${clientOrders.length} pedido(s)</strong></td>
-        <td style="white-space:nowrap;">
-          <div class="gm-gh-action-wrap">
-            <button type="button"
-              class="gm-gh-pencil-btn"
-              title="Ações do cliente"
-              aria-label="Ações do cliente"
-              onclick="toggleClientActionMenu(event, '${safeEsc(c.cod)}')">
-              <span>Ações</span>
-              <i class="ph ph-caret-down" style="font-size:13px; color:#9ca3af;"></i>
-            </button>
-          </div>
-        </td>
+        <td>${safeEsc(p.supplier || 'Sem fornecedor')}</td>
+        <td><span class="badge-tag badge-info">${safeEsc(p.condition)}</span> <small>${safeEsc(p.battery || '')}</small></td>
+        <td style="white-space:nowrap;">${safeEsc(formatDateSafe(p.expiry))}${expiryBadge}</td>
+        ${canManage ? `<td>${fmtBRL(p.cost || 0)}</td>` : ''}
+        <td><strong style="color:#34d399;">${fmtBRL(p.price || 0)}</strong></td>
+        <td>${qtyNum > 0 ? `<span class="badge-tag badge-receita">${qtyNum} un.</span>` : `<span class="badge-tag badge-despesa">Esgotado</span>`}</td>
+        <td style="white-space:nowrap;">${renderStockActionButton(p.id)}</td>
       </tr>
     `;
   }).join('');
 }
 
-window.selectClientForSale = function (cod) {
-  const c = clients.find(item => item.cod === cod);
-  if (!c) return;
-  modalCart = [];
-  document.getElementById('modalGeneralDiscount').value = '0';
-  renderModalCart();
-  const clientSel = document.getElementById('modalClientSelect');
-  if (clientSel) clientSel.value = c.cod;
-  document.getElementById('modalShippingMethod').value = 'Retirada na Loja';
-  document.getElementById('modalShippingNotes').value = '';
-  document.getElementById('modalOrderObservation').value = '';
-  document.getElementById('modalSaleDate').value = getNowBrDateTime();
-  document.getElementById('pdvModalOverlay').classList.add('active');
-};
-window.openFinanceControlModal = window.openFinanceControlModal || function (modeOrId) {
-  if (typeof openFinanceModal === 'function') {
-    return openFinanceModal(modeOrId);
-  }
-  if (typeof navigateToSection === 'function') {
-    navigateToSection('financeiro', 'Controle Financeiro', 'control');
-  }
-  if (typeof showToast === 'function') {
-    showToast('Controle financeiro aberto.');
-  }
-};
+function ensureStockSegmentedFiltersBar() {
+  const stockSec = document.getElementById('estoque');
+  const searchInp = document.getElementById('stockSearchInput');
+  if (!stockSec || !searchInp) return;
 
-window.openFinanceSupplierModal = window.openFinanceSupplierModal || function (supplierId) {
-  if (typeof openFinanceModal === 'function') {
-    return openFinanceModal(supplierId);
+  if (!document.getElementById('gmStockSupplierFilterGroup')) {
+    const supGroup = document.createElement('div');
+    supGroup.id = 'gmStockSupplierFilterGroup';
+    supGroup.className = 'form-group';
+    supGroup.style.cssText = 'min-width:165px; margin:0;';
+    supGroup.innerHTML = `
+      <label for="stockSupplierSelect">Fornecedor:</label>
+      <select id="stockSupplierSelect">
+        <option value="todos">Todos os fornecedores</option>
+      </select>
+    `;
+    searchInp.insertAdjacentElement('afterend', supGroup);
+    document.getElementById('stockSupplierSelect')?.addEventListener('change', renderStock);
   }
-  if (typeof navigateToSection === 'function') {
-    navigateToSection('financeiro', 'Controle Financeiro', 'control');
-  }
-  if (typeof showToast === 'function') {
-    showToast('Gestão de fornecedores no módulo financeiro.');
-  }
-};
 
-// ============================================================================
-// MÓDULO COMPLETO DE "ESTOQUE & LOTES" (MÉTRICAS, CUSTO, MARGEM, QTD & EDIÇÃO)
-// ============================================================================
-function getStockSafeEsc() {
-  if (typeof escapeHtml === 'function') return escapeHtml;
-  if (typeof esc === 'function') return esc;
-  return (v) => String(v ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function updateStockTopMetrics(list) {
-  const arr = Array.isArray(list) ? list : [];
-  const totalUnits = arr.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
-  const totalCost = arr.reduce((acc, p) => acc + ((Number(p.cost) || 0) * (Number(p.qty) || 0)), 0);
-  const totalSalePotential = arr.reduce((acc, p) => acc + ((Number(p.price) || 0) * (Number(p.qty) || 0)), 0);
-  const lowStockCount = arr.filter(p => (Number(p.qty) || 0) <= 2).length;
-
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  setTxt('stockMetricTotalUnits', totalUnits);
-  setTxt('stockMetricTotalCost', fmtBRL(totalCost));
-  setTxt('stockMetricSalePotential', fmtBRL(totalSalePotential));
-  setTxt('stockMetricLowStock', lowStockCount);
-  setTxt('dashTotalStockUnits', `${totalUnits} un.`);
-
-  // Garante atualização mesmo se os cards superiores do #estoque tiverem IDs diferentes
-  const sec = document.getElementById('estoque');
-  if (sec) {
-    const statCards = Array.from(sec.querySelectorAll('.stat-card, .metric-card, .kpi-card'));
-    statCards.forEach(card => {
-      const txt = (card.textContent || '').toLowerCase();
-      const valEl = card.querySelector('strong, h2, h3, .metric-value, .stat-value');
-      if (!valEl) return;
-      if (txt.includes('unidades totais')) valEl.textContent = String(totalUnits);
-      else if (txt.includes('custo em estoque')) valEl.textContent = fmtBRL(totalCost);
-      else if (txt.includes('potencial de venda')) valEl.textContent = fmtBRL(totalSalePotential);
-      else if (txt.includes('estoque baixo')) valEl.textContent = String(lowStockCount);
-    });
-  }
-}
-
-function ensureStockQuickEditModal() {
-  if (document.getElementById('gmStockQuickEditOverlay')) return;
-  const overlay = document.createElement('div');
-  overlay.id = 'gmStockQuickEditOverlay';
-  overlay.className = 'modal-overlay';
-  overlay.innerHTML = `
-    <div class="modal-content gm-view-modal-card">
-      <div class="modal-header">
-        <h3><i class="ph ph-pencil-simple" style="color:#60a5fa;"></i> Editar Item do Estoque <span id="gmStockEditHeaderId" style="color:#fbbf24;"></span></h3>
-        <button type="button" id="btnCloseGmStockEditModal" class="btn-close">&times;</button>
-      </div>
-      <form id="formGmStockQuickEdit" class="modal-body">
-        <input type="hidden" id="gmStockEditId" />
-        <div class="gm-modal-section-card">
-          <div class="gm-modal-section-title"><i class="ph ph-package" style="color:#60a5fa;"></i> Identificação</div>
-          <div class="gm-edit-sale-grid">
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditName">Fragrância / Decant:</label>
-              <input type="text" id="gmStockEditName" required />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditBatch">Batch / Lote / SKU:</label>
-              <input type="text" id="gmStockEditBatch" />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditCategory">Categoria:</label>
-              <input type="text" id="gmStockEditCategory" placeholder="Ex: Importado, Decant, Árabe" />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditVolume">Volume / Concentração:</label>
-              <input type="text" id="gmStockEditVolume" placeholder="Ex: 250ml, 10ml" />
-            </div>
+  if (!document.getElementById('gmStockSegmentedFilters')) {
+    const filterCard = searchInp.closest('.card') || searchInp.closest('.form-row')?.parentElement;
+    if (filterCard) {
+      const segDiv = document.createElement('div');
+      segDiv.id = 'gmStockSegmentedFilters';
+      segDiv.className = 'gm-seg-filters-row';
+      segDiv.innerHTML = `
+        <div class="gm-seg-group">
+          <label>Apenas com Estoque</label>
+          <div class="gm-seg-pills" id="segStockInStock">
+            <button type="button" class="gm-seg-btn ${stockOnlyInStockFilter === 'no' ? 'active' : ''}" data-val="no">Não (Todos)</button>
+            <button type="button" class="gm-seg-btn ${stockOnlyInStockFilter === 'yes' ? 'active' : ''}" data-val="yes">Sim (&gt; 0)</button>
           </div>
         </div>
 
-        <div class="gm-modal-section-card accent-emerald">
-          <div class="gm-modal-section-title"><i class="ph ph-currency-circle-dollar" style="color:#34d399;"></i> Estoque, Custo e Venda</div>
-          <div class="gm-edit-sale-grid">
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditQty">Quantidade (un.):</label>
-              <input type="number" id="gmStockEditQty" min="0" step="1" required />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditCost">Custo Unitário (R$):</label>
-              <input type="number" id="gmStockEditCost" min="0" step="0.01" required />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditPrice">Preço de Venda (R$):</label>
-              <input type="number" id="gmStockEditPrice" min="0" step="0.01" required />
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="gmStockEditExpiry">Validade:</label>
-              <input type="date" id="gmStockEditExpiry" />
-            </div>
+        <div class="gm-seg-group">
+          <label>Com Fornecedor</label>
+          <div class="gm-seg-pills" id="segStockSupplier">
+            <button type="button" class="gm-seg-btn ${stockSupplierFilter === 'all' ? 'active' : ''}" data-val="all">Todos</button>
+            <button type="button" class="gm-seg-btn ${stockSupplierFilter === 'yes' ? 'active' : ''}" data-val="yes">Sim</button>
+            <button type="button" class="gm-seg-btn ${stockSupplierFilter === 'no' ? 'active' : ''}" data-val="no">Não</button>
           </div>
         </div>
 
-        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
-          <button type="button" id="btnCancelGmStockEditModal" class="btn-sm">Cancelar</button>
-          <button type="submit" class="btn-primary"><i class="ph ph-check"></i> Salvar Alterações</button>
+        <div class="gm-seg-group">
+          <label>Estoque Baixo (≤ 2)</label>
+          <div class="gm-seg-pills" id="segStockLow">
+            <button type="button" class="gm-seg-btn ${stockLowStockFilter === 'no' ? 'active' : ''}" data-val="no">Não</button>
+            <button type="button" class="gm-seg-btn ${stockLowStockFilter === 'yes' ? 'active' : ''}" data-val="yes">Sim</button>
+          </div>
         </div>
-      </form>
-    </div>
-  `;
-  document.body.appendChild(overlay);
 
-  const closeFn = () => overlay.classList.remove('active');
-  document.getElementById('btnCloseGmStockEditModal')?.addEventListener('click', closeFn);
-  document.getElementById('btnCancelGmStockEditModal')?.addEventListener('click', closeFn);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeFn();
+        <div class="gm-seg-group">
+          <label>Tipo de Produto</label>
+          <div class="gm-seg-pills" id="segStockFormat">
+            <button type="button" class="gm-seg-btn ${stockFormatFilter === 'all' ? 'active' : ''}" data-val="all">Todos</button>
+            <button type="button" class="gm-seg-btn ${stockFormatFilter === 'decant' ? 'active' : ''}" data-val="decant">Decantes</button>
+            <button type="button" class="gm-seg-btn ${stockFormatFilter === 'bottle' ? 'active' : ''}" data-val="bottle">Frascos</button>
+          </div>
+        </div>
+
+        <div class="gm-seg-group">
+          <label>Validade Crítica</label>
+          <div class="gm-seg-pills" id="segStockExpiry">
+            <button type="button" class="gm-seg-btn ${stockExpiryAlertFilter === 'all' ? 'active' : ''}" data-val="all">Todos</button>
+            <button type="button" class="gm-seg-btn ${stockExpiryAlertFilter === 'expiring' ? 'active' : ''}" data-val="expiring">Vencendo / Vencidos</button>
+          </div>
+        </div>
+
+        <div class="gm-seg-group">
+          <label>Possui Custo</label>
+          <div class="gm-seg-pills" id="segStockHasCost">
+            <button type="button" class="gm-seg-btn ${stockHasCostFilter === 'all' ? 'active' : ''}" data-val="all">Todos</button>
+            <button type="button" class="gm-seg-btn ${stockHasCostFilter === 'yes' ? 'active' : ''}" data-val="yes">Sim</button>
+            <button type="button" class="gm-seg-btn ${stockHasCostFilter === 'no' ? 'active' : ''}" data-val="no">Não</button>
+          </div>
+        </div>
+      `;
+      filterCard.appendChild(segDiv);
+
+      const bindPillGroup = (containerId, setter) => {
+        document.querySelectorAll(`#${containerId} .gm-seg-btn`).forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-val');
+            setter(val);
+            document.querySelectorAll(`#${containerId} .gm-seg-btn`).forEach(b => b.classList.toggle('active', b === btn));
+            renderStock();
+          });
+        });
+      };
+
+      bindPillGroup('segStockInStock', v => { stockOnlyInStockFilter = v; });
+      bindPillGroup('segStockSupplier', v => { stockSupplierFilter = v; });
+      bindPillGroup('segStockLow', v => { stockLowStockFilter = v; });
+      bindPillGroup('segStockFormat', v => { stockFormatFilter = v; });
+      bindPillGroup('segStockExpiry', v => { stockExpiryAlertFilter = v; });
+      bindPillGroup('segStockHasCost', v => { stockHasCostFilter = v; });
+    }
+  }
+}
+
+function populateStockSupplierFilterOptions() {
+  const sel = document.getElementById('stockSupplierSelect');
+  if (!sel) return;
+  const prevVal = sel.value || 'todos';
+  const suppliers = Array.from(new Set(
+    products.map(p => String(p.supplier || '').trim()).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  sel.innerHTML = `<option value="todos">Todos os fornecedores</option>` + suppliers.map(s => `<option value="${s}">${s}</option>`).join('');
+  if (Array.from(sel.options).some(o => o.value === prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
+function initStockModule() {
+  ensureStockSegmentedFiltersBar();
+  const overlay = document.getElementById('productModalOverlay');
+  const form = document.getElementById('formNewProduct');
+  const btnOpenNew = document.getElementById('btnOpenNewProductModal');
+
+  if (btnOpenNew && !btnOpenNew.dataset.gmBound) {
+    btnOpenNew.dataset.gmBound = 'true';
+    btnOpenNew.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openNewProductModal();
+    }, true);
+  }
+
+  document.getElementById('btnCloseProductModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+  document.getElementById('btnCancelProductModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+
+  document.getElementById('btnDeleteProductInModal')?.addEventListener('click', () => {
+    const editId = document.getElementById('editProdId')?.value;
+    if (!editId || !hasStockAccess()) return;
+    if (!confirm('Deseja realmente excluir este item do estoque?')) return;
+    products = products.filter(p => p.id !== editId);
+    saveAll(); renderAll(); overlay?.classList.remove('active'); showToast('Item removido do estoque!');
   });
 
-  document.getElementById('formGmStockQuickEdit')?.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const idVal = document.getElementById('gmStockEditId').value;
-    const prod = products.find(item => String(item.id) === String(idVal));
-    if (!prod) return;
+    if (!hasStockAccess()) return showToast('Você não tem permissão para alterar o estoque.');
+    const editId = document.getElementById('editProdId')?.value;
+    const name = document.getElementById('prodName')?.value.trim();
+    const supplier = document.getElementById('prodSupplier')?.value.trim() || 'Fornecedor Padrão';
+    const imei = document.getElementById('prodImei')?.value.trim();
+    const expiry = document.getElementById('prodExpiry')?.value || '';
+    const condition = document.getElementById('prodCondition')?.value || 'Importado';
+    const battery = document.getElementById('prodBattery')?.value.trim();
+    const cost = parseFloat(document.getElementById('prodCost')?.value) || 0;
+    const price = parseFloat(document.getElementById('prodPrice')?.value) || 0;
+    const qty = Math.max(0, parseInt(document.getElementById('prodQty')?.value, 10) || 0);
 
-    prod.name = document.getElementById('gmStockEditName').value.trim() || prod.name;
-    prod.imei = document.getElementById('gmStockEditBatch').value.trim();
-    prod.condition = document.getElementById('gmStockEditCategory').value.trim() || prod.condition || 'Importado';
-    prod.battery = document.getElementById('gmStockEditVolume').value.trim();
-    prod.qty = Math.max(0, parseInt(document.getElementById('gmStockEditQty').value, 10) || 0);
-    prod.cost = Math.max(0, parseFloat(document.getElementById('gmStockEditCost').value) || 0);
-    prod.price = Math.max(0, parseFloat(document.getElementById('gmStockEditPrice').value) || 0);
-    prod.expiry = document.getElementById('gmStockEditExpiry').value || '';
-
-    saveAll();
-    renderAll();
-    closeFn();
-    showToast(`Item "${prod.name}" atualizado com sucesso!`);
+    if (editId) {
+      const existing = products.find(p => p.id === editId);
+      if (existing) {
+        existing.name = name;
+        existing.supplier = supplier;
+        existing.imei = imei;
+        existing.expiry = expiry;
+        existing.condition = condition;
+        existing.battery = battery;
+        existing.cost = cost;
+        existing.price = price;
+        existing.qty = qty;
+        pushStockToNuvemshop(existing);
+      }
+      showToast('Fragrância atualizada!');
+    } else {
+      const newProd = { id: 'PRD-' + String(products.length + 1).padStart(3, '0'), name, supplier, imei, expiry, condition, battery, cost, price, qty, nuvemId: '', nuvemVarId: '' };
+      products.unshift(newProd);
+      pushStockToNuvemshop(newProd);
+      showToast('Fragrância cadastrada!');
+    }
+    saveAll(); renderAll(); overlay?.classList.remove('active');
   });
+
+  document.getElementById('stockSearchInput')?.addEventListener('input', renderStock);
+  document.getElementById('stockConditionFilter')?.addEventListener('change', renderStock);
 }
 
 window.openEditProductModal = function (prodId) {
-  ensureStockQuickEditModal();
-  const prod = products.find(item => String(item.id) === String(prodId));
-  if (!prod) return;
-
-  document.getElementById('gmStockEditHeaderId').textContent = `(${prod.id})`;
-  document.getElementById('gmStockEditId').value = prod.id;
-  document.getElementById('gmStockEditName').value = prod.name || '';
-  document.getElementById('gmStockEditBatch').value = prod.imei || '';
-  document.getElementById('gmStockEditCategory').value = prod.condition || '';
-  document.getElementById('gmStockEditVolume').value = prod.battery || '';
-  document.getElementById('gmStockEditQty').value = Number(prod.qty || 0);
-  document.getElementById('gmStockEditCost').value = Number(prod.cost || 0);
-  document.getElementById('gmStockEditPrice').value = Number(prod.price || 0);
-  document.getElementById('gmStockEditExpiry').value = /^\d{4}-\d{2}-\d{2}$/.test(String(prod.expiry || '').trim())
-    ? String(prod.expiry).trim()
-    : '';
-
-  document.getElementById('gmStockQuickEditOverlay')?.classList.add('active');
+  if (!hasStockAccess()) return showToast('Você não tem permissão para editar o estoque.');
+  const p = products.find(item => item.id === prodId);
+  if (!p) return;
+  if (document.getElementById('editProdId')) document.getElementById('editProdId').value = p.id;
+  if (document.getElementById('productModalTitle')) document.getElementById('productModalTitle').innerHTML = `<i class="ph ph-pencil-simple"></i> Editar Fragrância (${p.id})`;
+  if (document.getElementById('prodName')) document.getElementById('prodName').value = p.name;
+  if (document.getElementById('prodSupplier')) document.getElementById('prodSupplier').value = p.supplier || '';
+  if (document.getElementById('prodImei')) document.getElementById('prodImei').value = p.imei || '';
+  if (document.getElementById('prodExpiry')) document.getElementById('prodExpiry').value = p.expiry || '';
+  if (document.getElementById('prodCondition')) document.getElementById('prodCondition').value = p.condition || 'Importado';
+  if (document.getElementById('prodBattery')) document.getElementById('prodBattery').value = p.battery || '';
+  if (document.getElementById('prodCost')) document.getElementById('prodCost').value = p.cost;
+  if (document.getElementById('prodPrice')) document.getElementById('prodPrice').value = p.price;
+  if (document.getElementById('prodQty')) document.getElementById('prodQty').value = p.qty;
+  const delBtn = document.getElementById('btnDeleteProductInModal');
+  if (delBtn) delBtn.style.display = 'inline-flex';
+  document.getElementById('productModalOverlay')?.classList.add('active');
 };
 
 function renderStock() {
-  const esc = getStockSafeEsc();
-  const list = Array.isArray(products) ? products : [];
-  updateStockTopMetrics(list);
+  ensureStockSegmentedFiltersBar();
+  populateStockSupplierFilterOptions();
 
-  const stockSection = document.getElementById('estoque');
-  const searchInp = stockSection?.querySelector('input[type="text"], input[type="search"]')
-    || document.getElementById('stockSearchInput');
-  const selects = stockSection ? Array.from(stockSection.querySelectorAll('select')) : [];
-  const catSel = document.getElementById('stockCategoryFilter') || selects[0] || null;
-  const availSel = document.getElementById('stockAvailabilityFilter') || selects[1] || null;
-
-  const term = String(searchInp?.value || '').toLowerCase().trim();
-  const catVal = String(catSel?.value || 'todos').toLowerCase();
-  const availVal = String(availSel?.value || 'todos').toLowerCase();
-
-  const filtered = list.filter(p => {
-    const qtyNum = Number(p.qty) || 0;
-    const matchTerm = !term
-      || String(p.id || '').toLowerCase().includes(term)
-      || String(p.name || '').toLowerCase().includes(term)
-      || String(p.imei || '').toLowerCase().includes(term)
-      || String(p.supplier || '').toLowerCase().includes(term)
-      || String(p.condition || '').toLowerCase().includes(term)
-      || String(p.battery || '').toLowerCase().includes(term);
-
-    const prodCat = String(p.condition || '').toLowerCase();
-    const matchCat = !catVal || catVal === 'todos' || catVal === 'todas' || prodCat.includes(catVal);
-
-    let matchAvail = true;
-    if (availVal.includes('dispon') || availVal === 'yes' || availVal === 'em_estoque') {
-      matchAvail = qtyNum > 0;
-    } else if (availVal.includes('esgot') || availVal === 'out' || availVal === 'zero') {
-      matchAvail = qtyNum <= 0;
-    } else if (availVal.includes('baixo') || availVal === 'low') {
-      matchAvail = qtyNum <= 2;
-    }
-
-    return matchTerm && matchCat && matchAvail;
-  });
-
-  const tbody = document.getElementById('tableStockList')
-    || document.getElementById('tableStockProducts')
-    || stockSection?.querySelector('tbody');
-
+  const canManage = hasStockAccess();
+  const tbody = document.getElementById('tableStockList');
   if (!tbody) return;
 
-  if (filtered.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="10" style="text-align:center; color:var(--text-muted); padding:1.2rem;">
-          ${list.length === 0
-            ? 'Nenhum item no estoque. Importe uma planilha CSV/PDF ou clique em "+ Novo Produto".'
-            : 'Nenhum item encontrado para o filtro selecionado.'}
-        </td>
-      </tr>
-    `;
-    return;
-  }
+  const totalUnits = products.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+  const totalCost = products.reduce((acc, p) => acc + (Number(p.cost || 0) * (Number(p.qty) || 0)), 0);
+  const totalSale = products.reduce((acc, p) => acc + (Number(p.price || 0) * (Number(p.qty) || 0)), 0);
+  const decantsCount = products.filter(p => isDecantProduct(p) && (Number(p.qty) || 0) > 0).length;
 
-  const fragment = document.createDocumentFragment();
-  const tempTable = document.createElement('tbody');
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('stockTotalUnits', totalUnits);
+  setTxt('stockTotalCost', canManage ? fmtBRL(totalCost) : 'Restrito');
+  setTxt('stockTotalSale', canManage ? fmtBRL(totalSale) : 'Restrito');
+  setTxt('stockTotalProfit', canManage ? fmtBRL(totalSale - totalCost) : 'Restrito');
+  setTxt('stockDecantsCount', decantsCount);
 
-  tempTable.innerHTML = filtered.slice(0, 250).map(p => {
+  const term = (document.getElementById('stockSearchInput')?.value || '').toLowerCase();
+  const cond = document.getElementById('stockConditionFilter')?.value || 'todos';
+  const supSelected = document.getElementById('stockSupplierSelect')?.value || 'todos';
+
+  const filtered = products.filter(p => {
     const qtyNum = Number(p.qty) || 0;
     const costNum = Number(p.cost) || 0;
-    const priceNum = Number(p.price) || 0;
-    const marginPct = priceNum > 0 ? (((priceNum - costNum) / priceNum) * 100).toFixed(1) : null;
-    const marginLabel = marginPct !== null && costNum > 0 ? `${marginPct}%` : '-';
+    const supStr = String(p.supplier || '').trim();
+    const isDecant = isDecantProduct(p);
+    const isExpiring = isExpiringOrExpiredProduct(p);
 
-    const catVol = [p.condition, p.battery].filter(Boolean).join(' • ') || '-';
-    const expiryBadge = typeof renderCriticalExpiryBadge === 'function'
-      ? renderCriticalExpiryBadge(p.expiry)
-      : '';
-    const qtyBadge = qtyNum <= 0
-      ? `<span class="badge-tag badge-despesa">0 un.</span>`
-      : qtyNum <= 2
-      ? `<span class="badge-tag badge-warning">${qtyNum} un.</span>`
-      : `<span class="badge-tag badge-receita">${qtyNum} un.</span>`;
-    const actionCell = typeof renderStockActionButton === 'function'
-      ? renderStockActionButton(p.id)
-      : `<button type="button" class="btn-sm btn-blue" onclick="openEditProductModal('${esc(p.id)}')">Editar</button>`;
+    const matchTerm = String(p.name || '').toLowerCase().includes(term)
+      || String(p.imei || '').toLowerCase().includes(term)
+      || String(p.id || '').toLowerCase().includes(term)
+      || supStr.toLowerCase().includes(term);
 
-    return `
-      <tr>
-        <td><strong>${esc(p.id)}</strong></td>
-        <td>
-          <strong>${esc(p.name)}</strong>
-          ${p.supplier ? `<div style="font-size:0.73rem; color:#9ca3af;">${esc(p.supplier)}</div>` : ''}
-        </td>
-        <td><code>${esc(p.imei || '-')}</code></td>
-        <td>${esc(catVol)}</td>
-        <td style="white-space:nowrap;">${formatDateSafe(p.expiry)}${expiryBadge}</td>
-        <td>${costNum > 0 ? `<span style="color:#fbbf24; font-weight:600;">${fmtBRL(costNum)}</span>` : '-'}</td>
-        <td><strong style="color:#34d399;">${fmtBRL(priceNum)}</strong></td>
-        <td>${marginLabel}</td>
-        <td>${qtyBadge}</td>
-        <td style="white-space:nowrap;">${actionCell}</td>
-      </tr>
-    `;
-  }).join('');
+    const matchCond = cond === 'todos' || p.condition === cond;
+    const matchSupSelect = supSelected === 'todos' || supStr === supSelected;
+    const matchInStock = stockOnlyInStockFilter === 'no' || qtyNum > 0;
+    const matchSupFlag = stockSupplierFilter === 'all'
+      || (stockSupplierFilter === 'yes' && supStr.length > 0 && supStr.toLowerCase() !== 'sem fornecedor')
+      || (stockSupplierFilter === 'no' && (!supStr || supStr.toLowerCase() === 'sem fornecedor'));
+    const matchLowStock = stockLowStockFilter === 'no' || (qtyNum > 0 && qtyNum <= 2);
+    const matchFormat = stockFormatFilter === 'all'
+      || (stockFormatFilter === 'decant' && isDecant)
+      || (stockFormatFilter === 'bottle' && !isDecant);
+    const matchExpiry = stockExpiryAlertFilter === 'all' || isExpiring;
+    const matchCost = stockHasCostFilter === 'all'
+      || (stockHasCostFilter === 'yes' && costNum > 0)
+      || (stockHasCostFilter === 'no' && costNum <= 0);
 
-  while (tempTable.firstChild) {
-    fragment.appendChild(tempTable.firstChild);
-  }
+    return matchTerm && matchCond && matchSupSelect && matchInStock
+      && matchSupFlag && matchLowStock && matchFormat && matchExpiry && matchCost;
+  });
 
-  tbody.innerHTML = '';
-  tbody.appendChild(fragment);
+  renderStockFilteredTail(filtered, tbody);
 }
 
-(function bindStockTabFiltersOnce() {
-  if (window.__gmStockFiltersBound) return;
-  window.__gmStockFiltersBound = true;
+// ============================================================================
+// MÓDULO DE TROCAS & DEVOLUÇÕES (RMA)
+// ============================================================================
+function initRmaModule() {
+  const overlay = document.getElementById('rmaModalOverlay');
+  const form = document.getElementById('formNewRma');
+  const saleSel = document.getElementById('rmaSaleSelect');
 
-  document.addEventListener('input', (e) => {
-    if (e.target && e.target.closest('#estoque')) {
-      renderStock();
+  document.getElementById('btnOpenNewRmaModal')?.addEventListener('click', () => { form?.reset(); overlay?.classList.add('active'); });
+  document.getElementById('btnCloseRmaModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+  document.getElementById('btnCancelRmaModal')?.addEventListener('click', () => overlay?.classList.remove('active'));
+
+  saleSel?.addEventListener('change', () => {
+    const s = sales.find(item => String(item.id) === String(saleSel.value));
+    if (s) {
+      if (document.getElementById('rmaClientName')) document.getElementById('rmaClientName').value = s.client || '';
+      if (document.getElementById('rmaProductModel')) document.getElementById('rmaProductModel').value = s.items || '';
     }
   });
 
-  document.addEventListener('change', (e) => {
-    if (e.target && e.target.closest('#estoque')) {
-      renderStock();
-    }
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const saleId = saleSel?.value || 'AVULSO';
+    const newRma = {
+      cod: 'RMA-' + (301 + rmaList.length),
+      saleId,
+      clientName: document.getElementById('rmaClientName')?.value.trim().toUpperCase() || '',
+      deviceModel: document.getElementById('rmaProductModel')?.value.trim() || '',
+      reason: document.getElementById('rmaReason')?.value || 'Troca por outra fragrância',
+      notes: document.getElementById('rmaNotes')?.value.trim() || '',
+      status: 'Em Análise'
+    };
+    rmaList.unshift(newRma);
+    saveAll();
+    renderRma();
+    overlay?.classList.remove('active');
+    showToast(`Solicitação ${newRma.cod} registrada!`);
   });
-})();
-
-// ============================================================================
-// FORNECEDORES DO FINANCEIRO NO CADASTRO DE FRAGRÂNCIA (#productModalOverlay)
-// ============================================================================
-const GM_FIN_SUPPLIERS_KEY = 'gm_perfume_fin_suppliers_v5';
-
-function getFinanceRegisteredSuppliers() {
-  let saved = [];
-  try {
-    const raw = localStorage.getItem(GM_FIN_SUPPLIERS_KEY);
-    saved = raw ? JSON.parse(raw) : [];
-  } catch (_) {
-    saved = [];
-  }
-  if (!Array.isArray(saved)) saved = [];
-
-  const fromEntries = Array.isArray(finEntries)
-    ? finEntries
-        .filter(f => f && (f.category === 'Fornecedores' || String(f.id || '').startsWith('SUP-')))
-        .map(f => String(f.supplier || '').trim())
-        .filter(Boolean)
-    : [];
-
-  const uniqueNames = Array.from(
-    new Set([...saved.map(s => String(s || '').trim()).filter(Boolean), ...fromEntries])
-  );
-
-  try {
-    localStorage.setItem(GM_FIN_SUPPLIERS_KEY, JSON.stringify(uniqueNames));
-  } catch (_) {}
-
-  return uniqueNames;
 }
 
-function registerFinanceSupplierName(name) {
-  const clean = String(name || '').trim();
-  if (!clean) return;
-  const current = getFinanceRegisteredSuppliers();
-  if (!current.some(item => item.toLowerCase() === clean.toLowerCase())) {
-    current.push(clean);
-    try {
-      localStorage.setItem(GM_FIN_SUPPLIERS_KEY, JSON.stringify(current));
-    } catch (_) {}
-  }
-  populateProductSupplierSelect();
+function renderRma() {
+  const tbody = document.getElementById('tableRmaList');
+  if (tbody) tbody.innerHTML = rmaList.map(r => `<tr><td><strong>${r.cod}</strong></td><td>#${r.saleId}</td><td>${r.clientName}</td><td>${r.deviceModel}</td><td>${r.reason}</td><td><span class="badge-tag ${r.status === 'Concluído' ? 'badge-receita' : 'badge-warning'}">${r.status}</span></td><td>${r.status !== 'Concluído' ? `<button type="button" class="btn-sm btn-green" onclick="completeRma('${r.cod}')">Concluir</button>` : '-'}</td></tr>`).join('');
 }
 
-// Intercepta o envio do modal financeiro de fornecedor para registrar o fornecedor na lista oficial
-(function hookFinanceSupplierRegistration() {
-  if (window.__gmSupplierHookBound) return;
-  window.__gmSupplierHookBound = true;
-
-  document.addEventListener('submit', (e) => {
-    const form = e.target;
-    if (!form || form.id !== 'formGmFinanceAction') return;
-    const mode = document.getElementById('gmFinModalMode')?.value || '';
-    const supVal = (document.getElementById('gmFinSupplierInput')?.value || '').trim();
-    if (mode === 'supplier' && supVal) {
-      registerFinanceSupplierName(supVal);
-    }
-  }, true);
-})();
-
-function populateProductSupplierSelect(selectedSupplier = '') {
-  const sel = document.getElementById('prodSupplierSelect');
-  if (!sel) return;
-
-  const suppliers = getFinanceRegisteredSuppliers();
-  const safeEscFn = getStockSafeEsc();
-
-  if (suppliers.length === 0) {
-    sel.innerHTML = `<option value="">Nenhum fornecedor cadastrado no Financeiro</option>`;
-    sel.value = '';
-    return;
-  }
-
-  sel.innerHTML =
-    `<option value="">Selecione um fornecedor do Financeiro...</option>` +
-    suppliers
-      .map(name => `<option value="${safeEscFn(name)}">${safeEscFn(name)}</option>`)
-      .join('');
-
-  if (selectedSupplier && suppliers.includes(selectedSupplier)) {
-    sel.value = selectedSupplier;
-  } else {
-    sel.value = '';
-  }
-}
-
-function ensureProductSupplierFieldInModal() {
-  const form = document.getElementById('formNewProduct');
-  if (!form || document.getElementById('prodSupplierSelect')) return;
-
-  const group = document.createElement('div');
-  group.className = 'form-group';
-  group.id = 'gmProdSupplierGroup';
-  group.innerHTML = `
-    <label for="prodSupplierSelect">Fornecedor (Financeiro):</label>
-    <select id="prodSupplierSelect" name="prodSupplierSelect"></select>
-    <small style="color:#9ca3af; font-size:0.72rem; display:block; margin-top:3px;">
-      Apenas fornecedores cadastrados na aba Financeiro.
-    </small>
-  `;
-
-  const targetAnchor = document.getElementById('prodName')?.closest('.form-group')
-    || form.querySelector('.form-group');
-
-  if (targetAnchor) {
-    targetAnchor.insertAdjacentElement('afterend', group);
-  } else {
-    form.prepend(group);
-  }
-
-  populateProductSupplierSelect();
-}
-
-// Garante que ao abrir o modal de novo produto, o select esteja atualizado com o Financeiro
-const _origOpenNewProductModal = typeof window.openNewProductModal === 'function'
-  ? window.openNewProductModal
-  : null;
-
-window.openNewProductModal = function () {
-  if (typeof _origOpenNewProductModal === 'function') {
-    _origOpenNewProductModal();
-  }
-  ensureProductSupplierFieldInModal();
-  populateProductSupplierSelect();
+window.completeRma = function (cod) {
+  const r = rmaList.find(item => item.cod === cod);
+  if (!r) return;
+  r.status = 'Concluído';
+  saveAll(); renderRma(); showToast(`Troca/devolução ${cod} concluída!`);
 };
 
-// Vincula o fornecedor escolhido ao produto criado no formulário #formNewProduct
-(function hookNewProductSupplierSave() {
-  if (window.__gmNewProductSupplierSaveBound) return;
-  window.__gmNewProductSupplierSaveBound = true;
+function initCashAndTools() {
+  const cashOverlay = document.getElementById('cashMoveModalOverlay');
+  document.getElementById('btnOpenCashMoveModal')?.addEventListener('click', () => cashOverlay?.classList.add('active'));
+  document.getElementById('btnCloseCashMoveModal')?.addEventListener('click', () => cashOverlay?.classList.remove('active'));
+  document.getElementById('btnCancelCashMoveModal')?.addEventListener('click', () => cashOverlay?.classList.remove('active'));
 
-  document.addEventListener('submit', (e) => {
-    const form = e.target;
-    if (!form || form.id !== 'formNewProduct') return;
-
-    const chosenSupplier = (document.getElementById('prodSupplierSelect')?.value || '').trim();
-    const nameInputVal = (document.getElementById('prodName')?.value || '').trim();
-
-    setTimeout(() => {
-      if (!Array.isArray(products) || products.length === 0) return;
-      const targetProd = nameInputVal
-        ? products.find(p => String(p.name || '').trim().toLowerCase() === nameInputVal.toLowerCase()) || products[0]
-        : products[0];
-
-      if (targetProd) {
-        targetProd.supplier = chosenSupplier;
-        saveAll();
-        renderAll();
-      }
-    }, 20);
-  }, true);
-})();
-
-(function initSupplierFieldOnReady() {
-  ensureProductSupplierFieldInModal();
-  populateProductSupplierSelect();
-})();
-
-// ============================================================================
-// INTEGRAÇÃO FRONTEND -> BACKEND MELHOR ENVIO AO CADASTRAR VENDA
-// ============================================================================
-function resolveClientAddressForSale(sale) {
-  const list = Array.isArray(clients) ? clients : [];
-  const saleClientName = String(sale?.client || '').trim().toLowerCase();
-  const salePhoneDigits = typeof normalizeDigits === 'function'
-    ? normalizeDigits(sale?.phone || '')
-    : String(sale?.phone || '').replace(/\D/g, '');
-
-  const found = list.find(c => {
-    const byName = saleClientName && String(c.name || '').trim().toLowerCase() === saleClientName;
-    const cPhone = typeof normalizeDigits === 'function'
-      ? normalizeDigits(c.phone || '')
-      : String(c.phone || '').replace(/\D/g, '');
-    const byPhone = salePhoneDigits && cPhone && cPhone.includes(salePhoneDigits);
-    return byName || byPhone;
+  document.getElementById('formCashMove')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    cashMoves.unshift({ date: getNowBrDateTime(), type: document.getElementById('cashMoveType')?.value, reason: document.getElementById('cashMoveReason')?.value, amount: parseFloat(document.getElementById('cashMoveAmount')?.value) || 0 });
+    saveAll(); cashOverlay?.classList.remove('active'); showToast('Movimentação registrada!');
   });
+
+  document.getElementById('btnSaveCommissionRate')?.addEventListener('click', () => {
+    const seller = document.getElementById('commSellerSelect')?.value;
+    const rate = parseFloat(document.getElementById('commRateInput')?.value) || 0;
+    if (seller) { sellerCommissionRates[seller] = rate; saveAll(); showToast(`Comissão de ${seller} ajustada para ${rate}%!`); }
+  });
+
+  document.getElementById('btnExportCsv')?.addEventListener('click', () => {
+    const csv = ['ID,Cliente,Data,Canal,Pagamento,Total'].concat(sales.map(s => `"${s.id}","${s.client}","${s.date}","${s.type}","${s.payment}","${s.total}"`)).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'vendas_grupo_mister.csv'; a.click();
+    showToast('CSV exportado!');
+  });
+
+  document.getElementById('btnResetDemoData')?.addEventListener('click', () => {
+    if (!confirm('Restaurar dados padrão?')) return;
+    products = [...DEFAULT_PRODUCTS]; clients = [...DEFAULT_CLIENTS]; sales = [...DEFAULT_SALES]; warranties = [...DEFAULT_WARRANTIES]; quotes = [...DEFAULT_QUOTES]; finEntries = [...DEFAULT_FINANCE]; rmaList = [...DEFAULT_RMA]; cashMoves = [];
+    saveAll(); renderAll(); showToast('Dados restaurados!');
+  });
+
+  const recOverlay = document.getElementById('receiptModalOverlay');
+  document.getElementById('btnCloseReceiptModal')?.addEventListener('click', () => recOverlay?.classList.remove('active'));
+  document.getElementById('btnCloseReceiptFooter')?.addEventListener('click', () => recOverlay?.classList.remove('active'));
+  document.getElementById('btnPrintReceipt')?.addEventListener('click', () => window.print());
+}
+
+window.openReceiptModal = function (saleId) {
+  const s = sales.find(item => String(item.id) === String(saleId));
+  if (!s) return;
+  const body = document.getElementById('receiptModalBody');
+  if (body) {
+    body.innerHTML = `<div style="font-family:monospace; background:#0b0f17; padding:1rem; border-radius:8px; border:1px dashed var(--border);"><h4>GRUPO MISTER PERFUMARIA</h4><p>Pedido: #${s.id} • ${s.date}<br>Cliente: ${s.client}<br>Canal: ${s.type}<br>Pagamento: ${s.payment}<br>Status: ${s.orderStatus || 'Em Separação'}</p><hr style="border-color:var(--border); margin:0.5rem 0;"><p><strong>Itens:</strong> ${s.items}</p>${s.trackingCode ? `<p><strong>Rastreio:</strong> ${s.trackingCode}</p>` : ''}${s.observation ? `<p><strong>Obs:</strong> ${s.observation}</p>` : ''}<hr style="border-color:var(--border); margin:0.5rem 0;"><h3>TOTAL: ${fmtBRL(s.total)}</h3></div>`;
+  }
+  document.getElementById('receiptModalOverlay')?.classList.add('active');
+};
+
+// ============================================================================
+// MELHOR ENVIO (API OFICIAL / BACKEND)
+// ============================================================================
+function getMelhorEnvioEnv() {
+  const host = String(window.location?.hostname || '').toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local');
+  const saved = (localStorage.getItem('gm_melhor_envio_env') || '').toLowerCase();
+  if (saved === 'sandbox' || saved === 'production') return saved;
+  return isLocal ? 'sandbox' : 'production';
+}
+
+function getMelhorEnvioAuthHeaders() {
+  const base = typeof getAuthHeaders === 'function' ? getAuthHeaders() : { 'Content-Type': 'application/json' };
+  const env = getMelhorEnvioEnv();
+  return {
+    ...base,
+    'X-Melhor-Envio-Env': env,
+    'X-ME-Env': env
+  };
+}
+
+function getMelhorEnvioItemsFromSale(sale) {
+  const raw = Array.isArray(sale?.rawItems) && sale.rawItems.length > 0
+    ? sale.rawItems
+    : parseSaleItemsStringToArray(sale?.items || '');
+
+  if (!raw.length) {
+    return [{
+      name: sale?.items || 'Produto Grupo Mister',
+      quantity: 1,
+      unitary_value: Number(sale?.total || 0)
+    }];
+  }
+
+  return raw.map((it) => ({
+    name: String(it.name || 'Produto Grupo Mister').trim(),
+    quantity: Math.max(1, parseInt(it.qty, 10) || 1),
+    unitary_value: Number(it.price || 0)
+  }));
+}
+
+function resolveMelhorEnvioPayloadForSale(sale) {
+  const clientName = String(sale?.client || 'CONSUMIDOR BALCÃO').trim();
+  const matchedClient = Array.isArray(clients)
+    ? clients.find(c => String(c.name || '').trim().toLowerCase() === clientName.toLowerCase())
+    : null;
+
+  const cepRaw = String(matchedClient?.cep || '').replace(/\D/g, '');
+  const destCep = cepRaw.length === 8 ? cepRaw : '13201000';
+
+  const items = getMelhorEnvioItemsFromSale(sale);
+  const totalQty = items.reduce((acc, it) => acc + (Number(it.quantity) || 1), 0);
+  const totalValue = items.reduce((acc, it) => acc + ((Number(it.quantity) || 1) * (Number(it.unitary_value) || 0)), 0)
+    || Number(sale?.total || 0);
 
   return {
-    clientDocument: found?.cpf || '',
-    address: {
-      postalCode: found?.cep || '',
-      street: found?.street || '',
-      number: found?.number || '',
-      complement: found?.complement || '',
-      neighborhood: found?.neighborhood || '',
-      city: found?.city || '',
-      state: found?.state || ''
+    saleId: String(sale?.id || ''),
+    orderId: String(sale?.id || ''),
+    from: {
+      postal_code: '13201000',
+      name: 'GRUPO MISTER',
+      city: 'Jundiaí',
+      state_abbr: 'SP'
+    },
+    to: {
+      postal_code: destCep,
+      name: clientName,
+      phone: String(matchedClient?.phone || sale?.phone || '').replace(/\D/g, ''),
+      address: String(matchedClient?.street || ''),
+      number: String(matchedClient?.number || 'S/N'),
+      complement: String(matchedClient?.complement || ''),
+      district: String(matchedClient?.neighborhood || ''),
+      city: String(matchedClient?.city || 'Jundiaí'),
+      state_abbr: String(matchedClient?.state || 'SP')
+    },
+    products: items.map((it, idx) => ({
+      id: `${sale?.id || 'ITEM'}-${idx + 1}`,
+      name: it.name,
+      quantity: it.quantity,
+      unitary_value: it.unitary_value,
+      weight: 0.25,
+      width: 12,
+      height: 8,
+      length: 16
+    })),
+    package: {
+      weight: Math.max(0.2, Number((totalQty * 0.25).toFixed(2))),
+      width: 12,
+      height: Math.max(6, Math.min(30, totalQty * 4 + 4)),
+      length: 16
+    },
+    insurance_value: Number(totalValue.toFixed(2)),
+    options: {
+      receipt: false,
+      own_hand: false,
+      collect: false
     }
   };
 }
 
-window.sendSaleToMelhorEnvio = async function (saleId, silentWhenMissingCep = false) {
-  const sale = (Array.isArray(sales) ? sales : []).find(s => String(s.id) === String(saleId));
-  if (!sale) return null;
+function applyMelhorEnvioResponseToSale(sale, data) {
+  if (!sale || !data || typeof data !== 'object') return;
+  const shipment = data.shipment || data.order || data;
 
-  const clientInfo = resolveClientAddressForSale(sale);
-  const cepDigits = String(clientInfo.address.postalCode || '').replace(/\D/g, '');
+  const code = String(
+    shipment.tracking_code ||
+    shipment.tracking ||
+    shipment.melhorenvio_tracking ||
+    data.tracking_code ||
+    ''
+  ).trim().toUpperCase();
 
-  if (cepDigits.length !== 8) {
-    if (!silentWhenMissingCep) {
-      showToast(`Venda #${sale.id}: cadastre o CEP do cliente para enviar ao Melhor Envio.`);
-    }
+  const meId = String(
+    shipment.id ||
+    shipment.melhorenvio_id ||
+    shipment.protocol ||
+    data.id ||
+    ''
+  ).trim();
+
+  if (code) {
+    sale.trackingCode = code;
+  }
+  if (meId) {
+    sale.melhorEnvioId = meId;
+  }
+  sale.melhorEnvioSyncedAt = getNowBrDateTime();
+}
+
+window.sendSaleToMelhorEnvio = async function (saleId) {
+  const sale = Array.isArray(sales)
+    ? sales.find(s => String(s.id) === String(saleId))
+    : null;
+  if (!sale) {
+    if (typeof showToast === 'function') showToast('Pedido não encontrado para envio ao Melhor Envio.');
     return null;
   }
 
-  const parsedItems = Array.isArray(sale.rawItems) && sale.rawItems.length > 0
-    ? sale.rawItems
-    : (typeof parseSaleItemsStringToArray === 'function' ? parseSaleItemsStringToArray(sale.items) : []);
+  const payload = resolveMelhorEnvioPayloadForSale(sale);
+  const endpoints = [
+    `${BACKEND_API_URL}/api/melhorenvio/cart`,
+    `${BACKEND_API_URL}/api/melhorenvio/shipments`
+  ];
 
-  try {
-    const res = await fetch(`${BACKEND_API_URL}/api/shipping/melhor-envio/cart`, {
-      method: 'POST',
-      headers: typeof getAuthHeaders === 'function' ? getAuthHeaders() : { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        saleId: sale.id,
-        clientName: sale.client,
-        clientPhone: sale.phone,
-        clientDocument: clientInfo.clientDocument,
-        address: clientInfo.address,
-        items: parsedItems,
-        totalValue: Number(sale.total || 0)
-      })
-    });
+  let lastError = 'Não foi possível enviar para o Melhor Envio.';
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      showToast(data?.error || `Falha ao enviar pedido #${sale.id} ao Melhor Envio.`);
-      return null;
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: getMelhorEnvioAuthHeaders(),
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        applyMelhorEnvioResponseToSale(sale, data);
+        if (typeof saveAll === 'function') saveAll();
+        if (typeof renderAll === 'function') renderAll();
+        if (typeof showToast === 'function') {
+          showToast(
+            sale.trackingCode
+              ? `Pedido #${sale.id} enviado ao Melhor Envio! Rastreio: ${sale.trackingCode}`
+              : `Pedido #${sale.id} enviado ao Melhor Envio com sucesso!`
+          );
+        }
+        return data;
+      }
+
+      if (res.status !== 404) {
+        lastError = data.error || data.message || `Falha no Melhor Envio (${res.status}).`;
+        break;
+      }
+    } catch (_) {
+      lastError = 'Erro de conexão com o backend do Melhor Envio.';
     }
-
-    sale.melhorEnvioId = data.melhorEnvioId || sale.melhorEnvioId || '';
-    sale.melhorEnvioProtocol = data.protocol || '';
-    if (data.tracking && !sale.trackingCode) {
-      sale.trackingCode = String(data.tracking).toUpperCase();
-    }
-    sale.melhorEnvioSyncedAt = new Date().toISOString();
-
-    saveAll();
-    renderAll();
-    showToast(`Pedido #${sale.id} enviado para o carrinho do Melhor Envio!`);
-    return data;
-  } catch (_) {
-    showToast('Erro de conexão ao enviar pedido para o Melhor Envio.');
-    return null;
   }
+
+  if (typeof showToast === 'function') showToast(lastError);
+  return null;
 };
 
-(function hookSaleCreationToMelhorEnvio() {
-  if (window.__gmMelhorEnvioSaleHookBound) return;
-  window.__gmMelhorEnvioSaleHookBound = true;
-
-  let lastProcessedSaleId = null;
-
-  const triggerForLatestShippingSale = () => {
-    setTimeout(() => {
-      if (!Array.isArray(sales) || sales.length === 0) return;
-      const latest = sales[0];
-      if (!latest || !latest.id || String(latest.id) === String(lastProcessedSaleId)) return;
-
-      const method = String(latest.shippingMethod || '');
-      const shouldSend = method === 'Correios' || method === 'Motoboy' || method.toLowerCase().includes('envio');
-      if (!shouldSend) return;
-
-      lastProcessedSaleId = latest.id;
-      window.sendSaleToMelhorEnvio(latest.id, true);
-    }, 120);
-  };
-
-  document.addEventListener('click', (e) => {
-    const btn = e.target?.closest?.('#btnModalConfirmSale');
-    if (btn) triggerForLatestShippingSale();
-  }, true);
-
-  document.addEventListener('submit', (e) => {
-    if (e.target && e.target.id === 'formFastPdv') {
-      triggerForLatestShippingSale();
-    }
-  }, true);
-})();
 // ============================================================================
-// BUSCA RÁPIDA DE CLIENTE NO MODAL DE VENDA ("NOVA VENDA PDV") — PADRÃO PRODUTO
+// VISÃO GERAL MR (KPIs, FILTROS & EXTRATO)
 // ============================================================================
-(function initSaleClientSearchablePicker() {
-  if (window.__gmSaleClientPickerBound) return;
-  window.__gmSaleClientPickerBound = true;
+(function () {
+  function parsePtBrDate(str) {
+    if (!str) return null;
+    if (str instanceof Date) return isNaN(str.getTime()) ? null : str;
+    const s = String(str).trim();
 
-  function findSaleClientSelect() {
-    const modal = document.querySelector('.modal-overlay.active, #saleModalOverlay, #newSaleModal, #modalSale');
-    const candidates = modal
-      ? Array.from(modal.querySelectorAll('select'))
-      : Array.from(document.querySelectorAll('select'));
-
-    return candidates.find(sel => {
-      if (sel.id === 'prodSupplierSelect') return false;
-      const opts = Array.from(sel.options || []);
-      const hasBalcao = opts.some(o =>
-        (o.textContent || '').toLowerCase().includes('consumidor balcão') ||
-        (o.textContent || '').toLowerCase().includes('avulso')
-      );
-      const hasManyClients = opts.length >= 3;
-      const idOrName = `${sel.id || ''} ${sel.name || ''}`.toLowerCase();
-      return (hasBalcao && hasManyClients) || idOrName.includes('client') || idOrName.includes('cliente');
-    }) || null;
-  }
-
-  function escapeClientHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function ensureClientSearchBox(selectEl) {
-    if (!selectEl) return null;
-    const parent = selectEl.parentElement;
-    if (!parent) return null;
-
-    // Esconde o select nativo mantendo-o no DOM para o restante do sistema
-    selectEl.style.display = 'none';
-
-    let wrapper = document.getElementById('gmSaleClientSearchWrapper');
-    if (!wrapper) {
-      wrapper = document.createElement('div');
-      wrapper.id = 'gmSaleClientSearchWrapper';
-      wrapper.style.position = 'relative';
-      wrapper.style.width = '100%';
-
-      wrapper.innerHTML = `
-        <div style="display:flex; gap:0.4rem; align-items:center;">
-          <input
-            type="text"
-            id="gmSaleClientSearchInput"
-            placeholder="Buscar cliente (nome, CPF/fone ou Balcão)..."
-            autocomplete="off"
-            style="flex:1; padding:0.55rem 0.7rem; border-radius:8px; border:1px solid #d97706; background:#141b26; color:#f9fafb; font-size:0.86rem; outline:none;"
-          />
-          <button
-            type="button"
-            id="gmSaleClientBalcaoBtn"
-            class="btn-sm"
-            title="Selecionar Consumidor Balcão / Avulso"
-            style="white-space:nowrap; padding:0.5rem 0.65rem;"
-          >Balcão</button>
-        </div>
-        <div
-          id="gmSaleClientSearchDropdown"
-          style="display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:9999; max-height:230px; overflow-y:auto; background:#151c28; border:1px solid #2b3548; border-radius:8px; box-shadow:0 14px 28px rgba(0,0,0,0.7);"
-        ></div>
-      `;
-
-      selectEl.insertAdjacentElement('afterend', wrapper);
-    } else if (wrapper.previousElementSibling !== selectEl) {
-      selectEl.insertAdjacentElement('afterend', wrapper);
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+      const d = new Date(s.slice(0, 10) + 'T12:00:00');
+      return isNaN(d.getTime()) ? null : d;
     }
 
-    const input = document.getElementById('gmSaleClientSearchInput');
-    if (input && document.activeElement !== input && !input.value) {
-      const selectedOpt = Array.from(selectEl.options || []).find(o => o.value === selectEl.value);
-      if (selectedOpt && selectedOpt.textContent) {
-        input.value = selectedOpt.textContent.trim();
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) {
+      const d = new Date(`${m[3]}-${m[2]}-${m[1]}T12:00:00`);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function parseCurrency(val) {
+    if (typeof val === 'number') return isNaN(val) ? 0 : val;
+    if (!val) return 0;
+    const cleaned = String(val)
+      .replace(/\s+/g, '')
+      .replace(/R\$/gi, '')
+      .replace(/\./g, '')
+      .replace(',', '.');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function formatBRL(val) {
+    const n = Number(val) || 0;
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function formatDateBR(d) {
+    if (!d) return '—';
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  function getDefaultItems() {
+    if (Array.isArray(window.__MR_EXTRATO_ITEMS__) && window.__MR_EXTRATO_ITEMS__.length > 0) {
+      return window.__MR_EXTRATO_ITEMS__;
+    }
+    if (typeof finEntries !== 'undefined' && Array.isArray(finEntries) && finEntries.length > 0) {
+      return finEntries;
+    }
+    return [];
+  }
+
+  function normalizeItem(raw, idx) {
+    const tipoRaw = String(raw.tipo || raw.type || raw.natureza || '').toLowerCase();
+    const valorNum = parseCurrency(raw.valor ?? raw.amount ?? raw.total ?? 0);
+    let tipo = 'entrada';
+    if (
+      tipoRaw.includes('saida') ||
+      tipoRaw.includes('saída') ||
+      tipoRaw.includes('despesa') ||
+      tipoRaw.includes('pagar') ||
+      valorNum < 0
+    ) {
+      tipo = 'saida';
+    }
+
+    const statusRaw = String(raw.status || raw.situacao || 'pago').toLowerCase();
+    const status = (statusRaw.includes('pend') || statusRaw.includes('aberto') || statusRaw.includes('aguard'))
+      ? 'pendente'
+      : 'pago';
+
+    const dataObj = parsePtBrDate(raw.data || raw.date || raw.dataCriacao || raw.createdAt);
+
+    return {
+      id: raw.id || `MR-${idx + 1}`,
+      dataObj,
+      dataLabel: dataObj ? formatDateBR(dataObj) : (raw.data || raw.date || '—'),
+      descricao: raw.descricao || raw.description || raw.titulo || raw.cliente || raw.fornecedor || 'Lançamento MR',
+      categoria: raw.categoria || raw.category || raw.origem || 'Geral',
+      tipo,
+      status,
+      valor: Math.abs(valorNum)
+    };
+  }
+
+  function getFiltrosAtuais() {
+    const dtIniEl = document.getElementById('mr-data-inicio');
+    const dtFimEl = document.getElementById('mr-data-fim');
+    const tipoEl = document.getElementById('mr-filtro-tipo');
+    const statusEl = document.getElementById('mr-filtro-status');
+    const buscaEl = document.getElementById('mr-busca-extrato');
+
+    let dtIni = dtIniEl?.value ? parsePtBrDate(dtIniEl.value) : null;
+    let dtFim = dtFimEl?.value ? parsePtBrDate(dtFimEl.value) : null;
+
+    if (dtIni) dtIni.setHours(0, 0, 0, 0);
+    if (dtFim) dtFim.setHours(23, 59, 59, 999);
+
+    return {
+      dtIni,
+      dtFim,
+      tipo: (tipoEl?.value || 'todos').toLowerCase(),
+      status: (statusEl?.value || 'todos').toLowerCase(),
+      busca: (buscaEl?.value || '').trim().toLowerCase()
+    };
+  }
+
+  function atualizarVisaoGeralMR(itensFonte) {
+    const rawList = Array.isArray(itensFonte) ? itensFonte : getDefaultItems();
+    const normalizados = rawList.map(normalizeItem);
+    const filtros = getFiltrosAtuais();
+
+    const filtrados = normalizados.filter((item) => {
+      if (filtros.dtIni && item.dataObj && item.dataObj < filtros.dtIni) return false;
+      if (filtros.dtFim && item.dataObj && item.dataObj > filtros.dtFim) return false;
+
+      if (filtros.tipo === 'entradas' || filtros.tipo === 'entrada' || filtros.tipo === 'receita') {
+        if (item.tipo !== 'entrada') return false;
+      } else if (filtros.tipo === 'saidas' || filtros.tipo === 'saída' || filtros.tipo === 'saida' || filtros.tipo === 'despesa') {
+        if (item.tipo !== 'saida') return false;
+      }
+
+      if (filtros.status !== 'todos' && item.status !== filtros.status) return false;
+
+      if (filtros.busca) {
+        const alvo = `${item.descricao} ${item.categoria} ${item.dataLabel} ${item.valor}`.toLowerCase();
+        if (!alvo.includes(filtros.busca)) return false;
+      }
+
+      return true;
+    });
+
+    let totalEntradas = 0;
+    let totalSaidas = 0;
+    let totalPendente = 0;
+
+    for (const it of filtrados) {
+      if (it.tipo === 'entrada') totalEntradas += it.valor;
+      else totalSaidas += it.valor;
+      if (it.status === 'pendente') totalPendente += it.valor;
+    }
+
+    const saldoLiquido = totalEntradas - totalSaidas;
+    const ticketMedio = filtrados.length > 0 ? totalEntradas / filtrados.length : 0;
+
+    const setMetric = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setMetric('metric-faturamento', formatBRL(totalEntradas));
+    setMetric('metric-entradas', formatBRL(totalEntradas));
+    setMetric('metric-saidas', formatBRL(totalSaidas));
+    setMetric('metric-saldo', formatBRL(saldoLiquido));
+    setMetric('metric-pendente', formatBRL(totalPendente));
+    setMetric('metric-ticket', formatBRL(ticketMedio));
+    setMetric('metric-qtd-lancamentos', String(filtrados.length));
+
+    const tbody =
+      document.getElementById('mr-extrato-tbody') ||
+      document.querySelector('#visao-geral-mr tbody') ||
+      document.querySelector('[data-mr-extrato] tbody');
+
+    if (tbody) {
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; padding:18px; color:#8b949e;">
+              Nenhum lançamento encontrado para os filtros selecionados.
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = filtrados
+          .map((it) => {
+            const isEntrada = it.tipo === 'entrada';
+            const sinal = isEntrada ? '+' : '-';
+            const corValor = isEntrada ? '#3fb950' : '#f85149';
+            const badgeTipo = isEntrada
+              ? `<span style="background:rgba(63,185,80,0.15);color:#3fb950;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;">Entrada</span>`
+              : `<span style="background:rgba(248,81,73,0.15);color:#f85149;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;">Saída</span>`;
+            const badgeStatus = it.status === 'pago'
+              ? `<span style="background:rgba(56,139,253,0.15);color:#58a6ff;padding:2px 8px;border-radius:999px;font-size:12px;">Pago</span>`
+              : `<span style="background:rgba(210,153,34,0.15);color:#d29922;padding:2px 8px;border-radius:999px;font-size:12px;">Pendente</span>`;
+
+            return `
+              <tr>
+                <td>${it.dataLabel}</td>
+                <td>${it.descricao}</td>
+                <td>${it.categoria}</td>
+                <td>${badgeTipo} ${badgeStatus}</td>
+                <td style="text-align:right;font-weight:600;color:${corValor};">${sinal} ${formatBRL(it.valor)}</td>
+              </tr>
+            `;
+          })
+          .join('');
       }
     }
-
-    return wrapper;
   }
 
-  function renderClientDropdown(selectEl, queryText) {
-    const dropdown = document.getElementById('gmSaleClientSearchDropdown');
-    if (!dropdown || !selectEl) return;
-
-    const term = String(queryText || '').toLowerCase().trim();
-    const options = Array.from(selectEl.options || []);
-
-    // Se o usuário apagar ou digitar um termo, busca em qualquer parte do texto
-    const matches = options.filter(opt => {
-      const label = String(opt.textContent || '').trim();
-      const val = String(opt.value || '').trim();
-      if (!label) return false;
-      if (!term) return true;
-      return label.toLowerCase().includes(term) || val.toLowerCase().includes(term);
-    }).slice(0, 40);
-
-    if (matches.length === 0) {
-      dropdown.innerHTML = `<div style="padding:0.65rem 0.8rem; color:#9ca3af; font-size:0.83rem;">Nenhum cliente encontrado para "${escapeClientHtml(term)}"</div>`;
-      dropdown.style.display = 'block';
-      return;
-    }
-
-    dropdown.innerHTML = matches.map(opt => {
-      const rawLabel = String(opt.textContent || '').trim();
-      const isSelected = opt.value === selectEl.value;
-      const parts = rawLabel.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
-      const mainText = parts ? parts[1] : rawLabel;
-      const subText = parts ? parts[2] : '';
-
-      return `
-        <button
-          type="button"
-          data-client-val="${escapeClientHtml(opt.value || '')}"
-          data-client-label="${escapeClientHtml(rawLabel)}"
-          style="display:block; width:100%; text-align:left; padding:0.6rem 0.8rem; border:0; border-bottom:1px solid rgba(255,255,255,0.06); background:${isSelected ? 'rgba(217,119,6,0.16)' : 'transparent'}; color:#f3f4f6; cursor:pointer; transition:background 0.12s;"
-          onmouseover="this.style.background='rgba(255,255,255,0.06)'"
-          onmouseout="this.style.background='${isSelected ? 'rgba(217,119,6,0.16)' : 'transparent'}'"
-        >
-          <div style="font-size:0.85rem; font-weight:600; color:#f9fafb;">${escapeClientHtml(mainText)}</div>
-          ${subText ? `<div style="font-size:0.76rem; color:#9ca3af; margin-top:2px;">${escapeClientHtml(subText)}</div>` : ''}
-        </button>
-      `;
-    }).join('');
-
-    dropdown.style.display = 'block';
-  }
-
-  function applyClientSelection(selectEl, value, labelOverride = '') {
-    if (!selectEl) return;
-    selectEl.value = value;
-    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-
-    const input = document.getElementById('gmSaleClientSearchInput');
-    const dropdown = document.getElementById('gmSaleClientSearchDropdown');
-    const selectedOpt = Array.from(selectEl.options || []).find(o => o.value === value);
-
-    if (input) {
-      input.value = labelOverride || (selectedOpt ? String(selectedOpt.textContent || '').trim() : '');
-    }
-    if (dropdown) {
-      dropdown.style.display = 'none';
-    }
-  }
-
-  document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'gmSaleClientSearchInput') {
-      const selectEl = findSaleClientSelect();
-      renderClientDropdown(selectEl, e.target.value);
-    }
-  });
-
-  document.addEventListener('focusin', (e) => {
-    if (e.target && e.target.id === 'gmSaleClientSearchInput') {
-      const selectEl = findSaleClientSelect();
-      renderClientDropdown(selectEl, '');
-    }
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.target && e.target.id === 'gmSaleClientSearchInput' && e.key === 'Enter') {
-      const dropdown = document.getElementById('gmSaleClientSearchDropdown');
-      const firstBtn = dropdown?.querySelector('button[data-client-val]');
-      if (firstBtn && dropdown.style.display !== 'none') {
-        e.preventDefault();
-        const selectEl = findSaleClientSelect();
-        applyClientSelection(
-          selectEl,
-          firstBtn.getAttribute('data-client-val') || '',
-          firstBtn.getAttribute('data-client-label') || ''
-        );
+  function bindEventos() {
+    const idsFiltro = ['mr-data-inicio', 'mr-data-fim', 'mr-filtro-tipo', 'mr-filtro-status', 'mr-busca-extrato'];
+    idsFiltro.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.mrBound) {
+        el.dataset.mrBound = '1';
+        el.addEventListener('input', () => atualizarVisaoGeralMR());
+        el.addEventListener('change', () => atualizarVisaoGeralMR());
       }
-    }
-  });
+    });
 
-  document.addEventListener('click', (e) => {
-    const optBtn = e.target?.closest?.('#gmSaleClientSearchDropdown button[data-client-val]');
-    if (optBtn) {
-      e.preventDefault();
-      const selectEl = findSaleClientSelect();
-      applyClientSelection(
-        selectEl,
-        optBtn.getAttribute('data-client-val') || '',
-        optBtn.getAttribute('data-client-label') || ''
-      );
-      return;
-    }
-
-    if (e.target?.closest?.('#gmSaleClientBalcaoBtn')) {
-      e.preventDefault();
-      const selectEl = findSaleClientSelect();
-      const balcaoOpt = Array.from(selectEl?.options || []).find(o =>
-        (o.textContent || '').toLowerCase().includes('balcão') || (o.textContent || '').toLowerCase().includes('avulso')
-      );
-      applyClientSelection(selectEl, balcaoOpt ? balcaoOpt.value : '', balcaoOpt ? (balcaoOpt.textContent || '').trim() : 'Consumidor Balcão / Avulso');
-      return;
+    const btnLimpar = document.getElementById('mr-btn-limpar-filtros');
+    if (btnLimpar && !btnLimpar.dataset.mrBound) {
+      btnLimpar.dataset.mrBound = '1';
+      btnLimpar.addEventListener('click', () => {
+        idsFiltro.forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (el.tagName === 'SELECT') el.value = 'todos';
+          else el.value = '';
+        });
+        atualizarVisaoGeralMR();
+      });
     }
 
-    if (!e.target?.closest?.('#gmSaleClientSearchWrapper')) {
-      const dropdown = document.getElementById('gmSaleClientSearchDropdown');
-      if (dropdown) dropdown.style.display = 'none';
-    }
-  });
+    document.addEventListener('mr:dados-atualizados', (ev) => {
+      atualizarVisaoGeralMR(ev.detail);
+    });
+  }
 
-  const observer = new MutationObserver(() => {
-    const selectEl = findSaleClientSelect();
-    if (selectEl && document.body.contains(selectEl)) {
-      ensureClientSearchBox(selectEl);
-    }
-  });
+  window.atualizarVisaoGeralMR = atualizarVisaoGeralMR;
 
-  if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      bindEventos();
+      atualizarVisaoGeralMR();
+    });
+  } else {
+    bindEventos();
+    atualizarVisaoGeralMR();
   }
 })();
