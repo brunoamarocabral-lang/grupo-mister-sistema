@@ -2629,7 +2629,34 @@ function initNuvemshopImportModule() {
 btnConfirm?.addEventListener('click', async () => {
   if (!Array.isArray(parsedNuvemItems) || parsedNuvemItems.length === 0) return;
 
-products.unshift({
+  parsedNuvemItems.forEach((item, idx) => {
+    const meta = typeof extractVolumeAndExpiryFromText === 'function'
+      ? extractVolumeAndExpiryFromText(`${item.name} ${item.imei || ''} ${item.expiry || ''}`)
+      : { battery: '', expiry: '' };
+    const category = item.category || (typeof detectCategoryFromNuvemData === 'function'
+      ? detectCategoryFromNuvemData('', item.name, item.battery || meta.battery)
+      : 'Perfume');
+    const isDecant = category === 'Decant';
+    const detectedBattery = item.battery || meta.battery || (isDecant ? 'Decant Vidro' : 'Frasco');
+    const detectedExpiry = item.expiry || meta.expiry || '';
+    const itemPrice = Number(item.price) || 0;
+    const itemCost = Number(item.cost) || 0;
+    const itemQty = Math.max(0, parseInt(item.qty, 10) || 0);
+
+    const existing = products.find(p => String(p.name || '').trim().toLowerCase() === String(item.name || '').trim().toLowerCase());
+    if (existing) {
+      existing.qty = itemQty;
+      if (itemPrice > 0) existing.price = itemPrice;
+      if (category) existing.condition = category;
+      if (itemCost > 0) existing.cost = itemCost;
+      if (item.supplier && !existing.supplier) existing.supplier = item.supplier;
+      if (detectedBattery && (!existing.battery || existing.battery === 'Frasco' || existing.battery === 'Decant')) {
+        existing.battery = detectedBattery;
+      }
+      if (detectedExpiry && !existing.expiry) existing.expiry = detectedExpiry;
+    } else {
+      const uniqueCode = 'PRD-' + String(Date.now()).slice(-5) + '-' + String(idx + 1).padStart(2, '0');
+      products.unshift({
         id: uniqueCode,
         name: String(item.name || '').trim(),
         supplier: item.supplier || 'Nuvemshop',
@@ -2645,6 +2672,10 @@ products.unshift({
       });
     }
   });
+
+  if (typeof persistLocalOnly === 'function') {
+    persistLocalOnly();
+  }
 
   if (typeof persistLocalOnly === 'function') {
       finEntries
