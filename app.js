@@ -9526,3 +9526,85 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
   window.renderMrEssenceStockView = renderMrEssenceStockView;
 })();
+(function gmEnsurePdvModalTrigger() {
+  if (window.__gmEnsurePdvModalTriggerBound) return;
+  window.__gmEnsurePdvModalTriggerBound = true;
+
+  function openPdvModalDirect() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return;
+
+    if (Array.isArray(window.modalCart)) {
+      window.modalCart = [];
+    }
+    if (typeof window.renderModalCart === 'function') {
+      try { window.renderModalCart(); } catch (_) {}
+    }
+
+    const genDisc = document.getElementById('modalGeneralDiscount');
+    if (genDisc) genDisc.value = '0';
+
+    const shipMethod = document.getElementById('modalShippingMethod');
+    if (shipMethod) shipMethod.value = 'Retirada na Loja';
+
+    const channelSelect = document.getElementById('modalContactChannel');
+    if (channelSelect) channelSelect.value = 'Loja';
+
+    const obs = document.getElementById('modalOrderObservation');
+    if (obs) obs.value = '';
+
+    const saleDate = document.getElementById('modalSaleDate');
+    if (saleDate && typeof window.getNowBrDateTime === 'function') {
+      try { saleDate.value = window.getNowBrDateTime(); } catch (_) {}
+    }
+
+    const searchInput = document.getElementById('modalProductSearch');
+    if (searchInput) searchInput.value = '';
+
+    const prodSel = document.getElementById('modalProductSelect');
+    if (prodSel) prodSel.value = '';
+
+    const priceInput = document.getElementById('modalProductDisplayPrice');
+    if (priceInput) priceInput.value = '';
+
+    const qtyInput = document.getElementById('modalProductQty');
+    if (qtyInput) qtyInput.value = '1';
+
+    const discountInput = document.getElementById('modalProductDiscount');
+    if (discountInput) discountInput.value = '0';
+
+    const resultsList = document.getElementById('modalProductResults');
+    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+
+    overlay.classList.add('active');
+    overlay.style.setProperty('display', 'flex', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('z-index', '99999', 'important');
+  }
+
+  function closePdvModalDirect() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('active');
+    overlay.style.setProperty('display', 'none', 'important');
+    overlay.style.opacity = '';
+    overlay.style.visibility = '';
+    overlay.style.zIndex = '';
+  }
+
+  document.addEventListener('click', (e) => {
+    const openBtn = e.target.closest('#btnOpenPdvModal');
+    if (openBtn) {
+      e.preventDefault();
+      openPdvModalDirect();
+      return;
+    }
+
+    const closeBtn = e.target.closest('#btnClosePdvModal, #btnModalCancelSale');
+    if (closeBtn) {
+      e.preventDefault();
+      closePdvModalDirect();
+    }
+  });
+})();
