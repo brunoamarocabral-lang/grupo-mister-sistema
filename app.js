@@ -8757,16 +8757,17 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
   window.openFinanceCommissionsSubtab = openCommissionsSubtab;
   window.openFinanceFeesSubtab = openFeesSubtab;
 })();
+(function gmMrEssenceStockAndImporterUpgrade() {
+  if (window.__gmMrEssenceStockUpgradeLoaded) return;
+  window.__gmMrEssenceStockUpgradeLoaded = true;
 
+  const DECANTS_STORAGE_KEY = 'gm_mr_essence_stock_v1';
+  const SEALED_STORAGE_KEY = 'gm_mr_essence_sealed_stock_v1';
+  const editingDecantIds = new Set();
+  const editingSealedIds = new Set();
+  let activeStockSubtab = 'all'; // 'all' | 'decants' | 'sealed'
+  let openActionMenuKey = null;
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 250));
-  } else {
-    setTimeout(renderMrEssenceStockView, 250);
-  }
-
-  window.renderMrEssenceStockView = renderMrEssenceStockView;
-})();
   const initialMrEssenceStock = [
     { id: 'decant-01', fragrance: '1 Million', supplier: 'Mr. Essence', batch: 'MR-01', qty2ml: 109, cost2ml: 2.1, qty5ml: 76, cost5ml: 5.25 },
     { id: 'decant-02', fragrance: '1 Million Lucky', supplier: 'Mr. Essence', batch: 'MR-02', qty2ml: 1, cost2ml: 3.8, qty5ml: 36, cost5ml: 9.5 },
