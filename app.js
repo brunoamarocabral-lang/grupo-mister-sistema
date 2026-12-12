@@ -8054,6 +8054,9 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
           <span>Até:</span>
           <input type="date" id="gmFinEndDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
         </label>
+        <button type="button" id="gmFinClearFilterBtn" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:0.8rem;font-weight:600;cursor:pointer;">
+          Limpar Filtro
+        </button>
       </div>
       <span id="gmFinPeriodSummaryBadge" style="font-size:0.8rem;opacity:0.8;"></span>
     `;
@@ -8062,12 +8065,14 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const startInp = document.getElementById('gmFinStartDate');
     const endInp = document.getElementById('gmFinEndDate');
+    const clearBtn = document.getElementById('gmFinClearFilterBtn');
 
     startInp.value = cfg.period.startDate || '';
     endInp.value = cfg.period.endDate || '';
 
     startInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
     endInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
+    clearBtn?.addEventListener('click', () => applyExactDates('', ''));
   }
 
   function makeIconSvg(type) {
@@ -8077,36 +8082,54 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-right:6px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   }
 
-  function updateSidebarHighlight(activeTab) {
-    const finMenu = document.querySelector('#financeiro, [id*="finance" i], [data-section="financeiro"]') || document.body;
-    const items = Array.from(finMenu.querySelectorAll('a, button, li'));
+  function applySidebarSelectionNow(activeTab) {
+    const labels = ['Visão Geral & Extrato', 'Controle', 'Comissões', 'Taxas'];
+    const candidates = Array.from(document.querySelectorAll('aside a, aside button, nav a, nav button, [class*="sidebar" i] a, [class*="sidebar" i] button, [id*="sidebar" i] a, [id*="sidebar" i] button, a, button'));
 
-    for (const el of items) {
+    for (const el of candidates) {
       const txt = (el.textContent || '').trim();
-      if (!['Visão Geral & Extrato', 'Controle', 'Comissões', 'Taxas'].includes(txt)) continue;
+      if (!labels.includes(txt)) continue;
 
+      const wrapper = el.closest('li, .nav-item, .menu-item, [class*="item" i]') || el;
       const isTarget =
         (activeTab === 'commissions' && txt === 'Comissões') ||
         (activeTab === 'fees' && txt === 'Taxas') ||
-        (activeTab === 'native' && (txt === 'Visão Geral & Extrato' || txt === 'Controle'));
+        (activeTab === 'overview' && txt === 'Visão Geral & Extrato') ||
+        (activeTab === 'control' && txt === 'Controle');
 
       if (activeTab === 'commissions' || activeTab === 'fees') {
-        el.classList.remove('active', 'is-active', 'selected');
+        for (const node of [el, wrapper]) {
+          node.classList.remove('active', 'is-active', 'selected', 'current', 'open');
+          node.removeAttribute('aria-current');
+          node.style.background = '';
+          node.style.backgroundColor = '';
+          node.style.borderColor = '';
+          node.style.color = '';
+        }
         if (isTarget) {
           el.classList.add('active');
-          el.style.background = 'rgba(245, 158, 11, 0.16)';
+          el.setAttribute('aria-current', 'page');
+          el.style.background = 'rgba(245, 158, 11, 0.18)';
           el.style.color = '#fbbf24';
+          el.style.fontWeight = '600';
           el.style.borderRadius = '8px';
-        } else {
-          el.style.background = '';
-          el.style.color = '';
         }
       } else if (txt === 'Comissões' || txt === 'Taxas') {
-        el.classList.remove('active', 'is-active', 'selected');
-        el.style.background = '';
-        el.style.color = '';
+        for (const node of [el, wrapper]) {
+          node.classList.remove('active', 'is-active', 'selected', 'current');
+          node.removeAttribute('aria-current');
+          node.style.background = '';
+          node.style.backgroundColor = '';
+          node.style.color = '';
+          node.style.fontWeight = '';
+        }
       }
     }
+  }
+
+  function updateSidebarHighlight(activeTab) {
+    applySidebarSelectionNow(activeTab);
+    setTimeout(() => applySidebarSelectionNow(activeTab), 60);
   }
 
   function ensureSplitFinanceSubtabs() {
@@ -8336,7 +8359,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     const f = document.getElementById('gmFinanceOnlyFeesSubtab');
     if (c) c.style.display = 'none';
     if (f) f.style.display = 'none';
-    updateSidebarHighlight('native');
+    updateSidebarHighlight('overview');
   }
 
   function openCommissionsSubtab() {
