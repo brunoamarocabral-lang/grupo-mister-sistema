@@ -7481,15 +7481,20 @@ function updateFinanceOverviewCards() {
 
   const lucroLiquido = receitaBruta - cmvEstimado - despesasLancamentos;
 
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
+  const setMetric = (ids, val) => {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = val;
+        return;
+      }
+    }
   };
 
-  setText('finMetricGross', money(receitaBruta));
-  setText('finMetricCmv', money(cmvEstimado));
-  setText('finMetricExpenses', money(despesasLancamentos));
-  setText('finMetricNetProf', money(lucroLiquido));
+  setMetric(['finMetricGross', 'finMetricReceita'], money(receitaBruta));
+  setMetric(['finMetricCmv'], money(cmvEstimado));
+  setMetric(['finMetricExpenses', 'finMetricDespesas'], money(despesasLancamentos));
+  setMetric(['finMetricNetProfit', 'finMetricNetProf', 'finMetricLucro'], money(lucroLiquido));
 }
 
 window.updateFinanceOverviewCards = updateFinanceOverviewCards;
