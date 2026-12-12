@@ -7605,3 +7605,659 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
   }, 1500);
 })();
+(function gmFinanceCommissionsAndPeriodUpgrade() {
+  if (window.__gmFinCommissionsUpgradeLoaded) return;
+  window.__gmFinCommissionsUpgradeLoaded = true;
+
+  const STORAGE_KEY = 'gm_finance_commissions_v1';
+
+  const defaultConfig = {
+    period: { startDate: '', endDate: '' },
+    cardFees: {
+      pix: 0,
+      debito: 1.49,
+      credito: 3.49,
+      parcelado: 5.99,
+      padrao: 2.99,
+    },
+    sellers: [
+      {
+        id: 'default-seller',
+        name: 'Vendedor Padrão',
+        basePerSale: 10,
+        goalQty: 20,
+        bonusPerSale: 12,
+        mode: 'above', // 'all' = todas as vendas | 'above' = apenas acima da meta
+      },
+    ],
+  };
+
+  function loadFinUpgradeConfig() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultConfig));
+      const parsed = JSON.parse(raw);
+      return {
+        period: {
+          startDate: parsed?.period?.startDate || '',
+          endDate: parsed?.period?.endDate || '',
+        },
+        cardFees: { ...defaultConfig.cardFees, ...(parsed.cardFees || {}) },
+        sellers: Array.isArray(parsed.sellers) && parsed.sellers.length ? parsed.sellers : defaultConfig.sellers,
+      };
+    } catch (_) {
+      return JSON.parse(JSON.stringify(defaultConfig));
+    }
+  }
+
+  function saveFinUpgradeConfig(cfg) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  function formatMoneyBR(val) {
+    if (typeof gmFormatCurrency === 'function') return gmFormatCurrency(val);
+    if (typeof fmtBRL === 'function') return fmtBRL(val);
+    return `R$ ${Number(val || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  function toIsoInputDate(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function parseSaleDate(sale) {
+    if (sale?.isoDate) {
+      const d = new Date(sale.isoDate);
+      if (!isNaN(d.getTime())) return d;
+    }
+    if (sale?.date) {
+      const str = String(sale.date).trim();
+      const brMatch = str.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+      if (brMatch) {
+        const [, dd, mm, yyyy, hh = '00', min = '00'] = brMatch;
+        const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd), Number(hh), Number(min));
+        if (!isNaN(d.getTime())) return d;
+      }
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return null;
+  }
+
+  function isWithinPeriod(dateObj, periodCfg) {
+    const startStr = periodCfg?.startDate || '';
+    const endStr = periodCfg?.endDate || '';
+    if (!startStr && !endStr) return true;
+    if (!dateObj) return false;
+
+    if (startStr) {
+      const [y, m, d] = startStr.split('-').map(Number);
+      const s = new Date(y, m - 1, d, 0, 0, 0, 0);
+      if (dateObj < s) return false;
+    }
+    if (endStr) {
+      const [y, m, d] = endStr.split('-').map(Number);
+      const e = new Date(y, m - 1, d, 23, 59, 59, 999);
+      if (dateObj > e) return false;
+    }
+    return true;
+  }
+
+  function getFilteredSales(cfg) {
+    const list = Array.isArray(sales) ? sales : [];
+    return list.filter((s) => isWithinPeriod(parseSaleDate(s), cfg.period));
+  }
+
+  function getFilteredEntries(cfg) {
+    const list =
+      typeof gmReadJson === 'function' && typeof GM_FIN_KEYS !== 'undefined'
+        ? gmReadJson(GM_FIN_KEYS.entries) || []
+        : [];
+    return list.filter((e) => {
+      const dt = e?.date || e?.isoDate || e?.dueDate;
+      if (!dt && !cfg.period?.startDate && !cfg.period?.endDate) return true;
+      const parsed = parseSaleDate({ date: dt, isoDate: e?.isoDate });
+      return isWithinPeriod(parsed, cfg.period);
+    });
+  }
+
+  function getCardFeeRate(sale, cardFees) {
+    const rawPay = String(sale?.payment || sale?.paymentMethod || '').toLowerCase();
+    if (rawPay.includes('pix')) return Number(cardFees.pix || 0);
+    if (rawPay.includes('déb') || rawPay.includes('deb')) return Number(cardFees.debito || 0);
+    if (
+      rawPay.includes('parc') ||
+      rawPay.includes('2x') ||
+      rawPay.includes('3x') ||
+      rawPay.includes('6x') ||
+      rawPay.includes('12x')
+    ) {
+      return Number(cardFees.parcelado || 0);
+    }
+    if (rawPay.includes('créd') || rawPay.includes('cred') || rawPay.includes('cart')) {
+      return Number(cardFees.credito || 0);
+    }
+    return Number(cardFees.padrao || 0);
+  }
+
+  function computeSellerCommission(qty, rule) {
+    const count = Number(qty || 0);
+    const base = Number(rule.basePerSale || 0);
+    const goal = Math.max(0, Number(rule.goalQty || 0));
+    const bonus = Number(rule.bonusPerSale || base);
+    const mode = rule.mode === 'all' ? 'all' : 'above';
+
+    const hitGoal = goal > 0 && count >= goal;
+    if (!hitGoal) {
+      return {
+        qty: count,
+        hitGoal: false,
+        amount: count * base,
+        appliedRateLabel: `${formatMoneyBR(base)}/venda`,
+      };
+    }
+    if (mode === 'all') {
+      return {
+        qty: count,
+        hitGoal: true,
+        amount: count * bonus,
+        appliedRateLabel: `${formatMoneyBR(bonus)}/venda (todas)`,
+      };
+    }
+    const belowOrAtGoal = Math.min(count, goal - 1);
+    const aboveGoal = Math.max(0, count - (goal - 1));
+    return {
+      qty: count,
+      hitGoal: true,
+      amount: belowOrAtGoal * base + aboveGoal * bonus,
+      appliedRateLabel: `${belowOrAtGoal}× ${formatMoneyBR(base)} + ${aboveGoal}× ${formatMoneyBR(bonus)} (acima da meta)`,
+    };
+  }
+
+  function computeCommissionsAndFeesReport(cfg) {
+    const filteredSales = getFilteredSales(cfg);
+    const countsBySeller = {};
+    const unassignedSales = [];
+
+    for (const s of filteredSales) {
+      const sellerName = String(s?.seller || s?.vendedor || '').trim();
+      if (!sellerName) {
+        unassignedSales.push(s);
+      } else {
+        countsBySeller[sellerName] = (countsBySeller[sellerName] || 0) + 1;
+      }
+    }
+
+    const sellerRulesMap = new Map();
+    for (const rule of cfg.sellers || []) {
+      sellerRulesMap.set(String(rule.name || '').trim().toLowerCase(), rule);
+    }
+
+    const knownNames = new Set([
+      ...(cfg.sellers || []).map((r) => String(r.name || '').trim()).filter(Boolean),
+      ...Object.keys(countsBySeller),
+    ]);
+
+    const sellerRows = Array.from(knownNames).map((name) => {
+      const existing = sellerRulesMap.get(name.toLowerCase());
+      const fallbackRule = cfg.sellers?.[0] || defaultConfig.sellers[0];
+      const rule = existing || {
+        id: `seller-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        name,
+        basePerSale: fallbackRule.basePerSale,
+        goalQty: fallbackRule.goalQty,
+        bonusPerSale: fallbackRule.bonusPerSale,
+        mode: fallbackRule.mode,
+      };
+      const qty = countsBySeller[name] || 0;
+      const calc = computeSellerCommission(qty, rule);
+      const grossSales = filteredSales
+        .filter((s) => String(s?.seller || s?.vendedor || '').trim().toLowerCase() === name.toLowerCase())
+        .reduce((acc, s) => acc + Number(s?.total || 0), 0);
+
+      return {
+        ...rule,
+        qty,
+        grossSales,
+        hitGoal: calc.hitGoal,
+        commissionAmount: calc.amount,
+        appliedRateLabel: calc.appliedRateLabel,
+      };
+    });
+
+    const totalSellerCommissions = sellerRows.reduce((acc, r) => acc + r.commissionAmount, 0);
+    const unassignedGross = unassignedSales.reduce((acc, s) => acc + Number(s?.total || 0), 0);
+
+    let grossCardTotal = 0;
+    let totalFeeDiscount = 0;
+    let netStoreTotal = 0;
+
+    for (const s of filteredSales) {
+      const gross = Number(s?.total || 0);
+      const feePct = getCardFeeRate(s, cfg.cardFees);
+      const feeVal = gross * (feePct / 100);
+      const net = gross - feeVal;
+      grossCardTotal += gross;
+      totalFeeDiscount += feeVal;
+      netStoreTotal += net;
+    }
+
+    return {
+      filteredSalesCount: filteredSales.length,
+      sellerRows,
+      totalSellerCommissions,
+      unassignedCount: unassignedSales.length,
+      unassignedGross,
+      grossCardTotal,
+      totalFeeDiscount,
+      netStoreTotal,
+    };
+  }
+
+  function applyExactDates(startDate, endDate) {
+    const current = loadFinUpgradeConfig();
+    current.period = { startDate: startDate || '', endDate: endDate || '' };
+    saveFinUpgradeConfig(current);
+
+    const startInp = document.getElementById('gmFinStartDate');
+    const endInp = document.getElementById('gmFinEndDate');
+    if (startInp) startInp.value = current.period.startDate;
+    if (endInp) endInp.value = current.period.endDate;
+
+    if (typeof window.updateFinanceOverviewCards === 'function') {
+      window.updateFinanceOverviewCards();
+    }
+    renderCommissionsSubtabUI();
+  }
+
+  function ensurePeriodFilterInOverview() {
+    const grossEl = document.getElementById('finMetricGross');
+    if (!grossEl) return;
+    const overviewContainer =
+      grossEl.closest('[id*="Overview" i], [id*="overview" i]') ||
+      grossEl.parentElement?.parentElement?.parentElement;
+    if (!overviewContainer || document.getElementById('gmFinPeriodFilterBar')) return;
+
+    const cfg = loadFinUpgradeConfig();
+    const bar = document.createElement('div');
+    bar.id = 'gmFinPeriodFilterBar';
+    bar.style.cssText =
+      'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px 0;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);';
+
+    bar.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <strong style="font-size:0.85rem;">Período:</strong>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
+          <span>De:</span>
+          <input type="date" id="gmFinStartDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
+          <span>Até:</span>
+          <input type="date" id="gmFinEndDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+        </label>
+        <button type="button" id="gmFinQuickToday" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-size:0.78rem;cursor:pointer;">Hoje</button>
+        <button type="button" id="gmFinQuick7d" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-size:0.78rem;cursor:pointer;">7 dias</button>
+        <button type="button" id="gmFinQuickMonth" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-size:0.78rem;cursor:pointer;">Este mês</button>
+        <button type="button" id="gmFinClearDates" style="padding:5px 9px;border-radius:7px;border:none;background:rgba(239,68,68,0.2);color:#fca5a5;font-size:0.78rem;cursor:pointer;">Limpar</button>
+      </div>
+      <span id="gmFinPeriodSummaryBadge" style="font-size:0.8rem;opacity:0.8;"></span>
+    `;
+
+    overviewContainer.prepend(bar);
+
+    const startInp = document.getElementById('gmFinStartDate');
+    const endInp = document.getElementById('gmFinEndDate');
+
+    startInp.value = cfg.period.startDate || '';
+    endInp.value = cfg.period.endDate || '';
+
+    startInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
+    endInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
+
+    document.getElementById('gmFinQuickToday')?.addEventListener('click', () => {
+      const today = toIsoInputDate(new Date());
+      applyExactDates(today, today);
+    });
+
+    document.getElementById('gmFinQuick7d')?.addEventListener('click', () => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 6);
+      applyExactDates(toIsoInputDate(start), toIsoInputDate(end));
+    });
+
+    document.getElementById('gmFinQuickMonth')?.addEventListener('click', () => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      applyExactDates(toIsoInputDate(start), toIsoInputDate(now));
+    });
+
+    document.getElementById('gmFinClearDates')?.addEventListener('click', () => {
+      applyExactDates('', '');
+    });
+  }
+
+  function ensureCommissionsSubtabView() {
+    if (document.getElementById('gmFinanceCommissionsSubtab')) return;
+
+    const overviewPart = document.getElementById('gmFinanceOverviewPart');
+    const controlPart = document.getElementById('gmFinanceControlSubtab');
+    const hostParent = overviewPart?.parentElement || controlPart?.parentElement;
+    if (!hostParent) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'gmFinanceCommissionsSubtab';
+    panel.style.display = 'none';
+    panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0;font-size:1.05rem;">Comissões por Meta & Taxas da Maquininha</h3>
+          <small style="opacity:0.75;">Configure regras por vendedor, tipo de aplicação da meta e desconto líquido da máquina.</small>
+        </div>
+        <button type="button" id="gmBtnAddSellerRule" style="padding:8px 14px;border-radius:8px;border:none;background:#f59e0b;color:#111;font-weight:600;cursor:pointer;">
+          + Adicionar Vendedor
+        </button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:18px;">
+        <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Total Comissões (Vendedores)</div>
+          <div id="gmCommTotalValue" style="font-size:1.25rem;font-weight:700;margin-top:4px;">R$ 0,00</div>
+        </div>
+        <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Vendas Sem Vendedor (Separado)</div>
+          <div id="gmUnassignedSalesSummary" style="font-size:1.1rem;font-weight:700;margin-top:4px;">0 venda(s) • R$ 0,00</div>
+        </div>
+        <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Desconto Taxas Maquininha</div>
+          <div id="gmCardFeeDiscountTotal" style="font-size:1.25rem;font-weight:700;margin-top:4px;">R$ 0,00</div>
+        </div>
+        <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Líquido Final da Loja (pós-máquina)</div>
+          <div id="gmStoreNetAfterFees" style="font-size:1.25rem;font-weight:700;margin-top:4px;">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div style="padding:14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:18px;">
+        <div style="font-weight:600;margin-bottom:10px;">Taxas da Maquininha por Modalidade (%) — Gestor Financeiro</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:0.8rem;">
+            Pix (%)
+            <input type="number" step="0.01" id="gmFeePix" style="padding:7px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:0.8rem;">
+            Débito (%)
+            <input type="number" step="0.01" id="gmFeeDebito" style="padding:7px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:0.8rem;">
+            Crédito à Vista (%)
+            <input type="number" step="0.01" id="gmFeeCredito" style="padding:7px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:0.8rem;">
+            Crédito Parcelado (%)
+            <input type="number" step="0.01" id="gmFeeParcelado" style="padding:7px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:0.8rem;">
+            Padrão / Outros (%)
+            <input type="number" step="0.01" id="gmFeePadrao" style="padding:7px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </label>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+          <button type="button" id="gmBtnSaveFees" style="padding:7px 14px;border-radius:8px;border:none;background:#10b981;color:#0b1115;font-weight:600;cursor:pointer;">
+            Salvar Taxas da Máquina
+          </button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+        <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+          <thead>
+            <tr style="background:rgba(255,255,255,0.04);text-align:left;">
+              <th style="padding:10px;">Vendedor</th>
+              <th style="padding:10px;">Vendas</th>
+              <th style="padding:10px;">R$ / Venda</th>
+              <th style="padding:10px;">Meta</th>
+              <th style="padding:10px;">R$ Pós-Meta</th>
+              <th style="padding:10px;">Regra da Meta</th>
+              <th style="padding:10px;">Comissão</th>
+              <th style="padding:10px;">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="gmCommissionsTableBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    hostParent.appendChild(panel);
+
+    const overviewBtn = Array.from(document.querySelectorAll('button, a')).find(
+      (el) => el.textContent && el.textContent.trim() === 'Visão Geral & Extrato'
+    );
+    if (overviewBtn && overviewBtn.parentElement && !document.getElementById('gmBtnFinanceCommissionsSubtab')) {
+      const subBtn = overviewBtn.cloneNode(true);
+      subBtn.id = 'gmBtnFinanceCommissionsSubtab';
+      subBtn.textContent = 'Comissões & Taxas';
+      subBtn.removeAttribute('onclick');
+      subBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        openCommissionsSubtab();
+      });
+      overviewBtn.parentElement.appendChild(subBtn);
+    }
+
+    document.getElementById('gmBtnAddSellerRule')?.addEventListener('click', () => {
+      const name = prompt('Nome do vendedor:');
+      if (!name || !name.trim()) return;
+      const cfg = loadFinUpgradeConfig();
+      cfg.sellers.push({
+        id: `seller-${Date.now()}`,
+        name: name.trim(),
+        basePerSale: 10,
+        goalQty: 20,
+        bonusPerSale: 12,
+        mode: 'above',
+      });
+      saveFinUpgradeConfig(cfg);
+      renderCommissionsSubtabUI();
+    });
+
+    document.getElementById('gmBtnSaveFees')?.addEventListener('click', () => {
+      const cfg = loadFinUpgradeConfig();
+      cfg.cardFees = {
+        pix: Number(document.getElementById('gmFeePix')?.value || 0),
+        debito: Number(document.getElementById('gmFeeDebito')?.value || 0),
+        credito: Number(document.getElementById('gmFeeCredito')?.value || 0),
+        parcelado: Number(document.getElementById('gmFeeParcelado')?.value || 0),
+        padrao: Number(document.getElementById('gmFeePadrao')?.value || 0),
+      };
+      saveFinUpgradeConfig(cfg);
+      renderCommissionsSubtabUI();
+    });
+  }
+
+  function openCommissionsSubtab() {
+    ensureCommissionsSubtabView();
+    const overviewPart = document.getElementById('gmFinanceOverviewPart');
+    const controlPart = document.getElementById('gmFinanceControlSubtab');
+    const commPart = document.getElementById('gmFinanceCommissionsSubtab');
+
+    if (overviewPart) {
+      overviewPart.classList.remove('active-part');
+      overviewPart.style.display = 'none';
+    }
+    if (controlPart) {
+      controlPart.classList.remove('active-part');
+      controlPart.style.display = 'none';
+    }
+    if (commPart) {
+      commPart.style.display = 'block';
+    }
+    renderCommissionsSubtabUI();
+  }
+
+  function renderCommissionsSubtabUI() {
+    ensureCommissionsSubtabView();
+    const commPart = document.getElementById('gmFinanceCommissionsSubtab');
+    if (!commPart) return;
+
+    const cfg = loadFinUpgradeConfig();
+    const report = computeCommissionsAndFeesReport(cfg);
+
+    const setEl = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = v;
+    };
+
+    setVal('gmFeePix', cfg.cardFees.pix);
+    setVal('gmFeeDebito', cfg.cardFees.debito);
+    setVal('gmFeeCredito', cfg.cardFees.credito);
+    setVal('gmFeeParcelado', cfg.cardFees.parcelado);
+    setVal('gmFeePadrao', cfg.cardFees.padrao);
+
+    setEl('gmCommTotalValue', formatMoneyBR(report.totalSellerCommissions));
+    setEl(
+      'gmUnassignedSalesSummary',
+      `${report.unassignedCount} venda(s) • ${formatMoneyBR(report.unassignedGross)}`
+    );
+    setEl('gmCardFeeDiscountTotal', formatMoneyBR(report.totalFeeDiscount));
+    setEl('gmStoreNetAfterFees', formatMoneyBR(report.netStoreTotal));
+    setEl(
+      'gmFinPeriodSummaryBadge',
+      `${report.filteredSalesCount} venda(s) no intervalo selecionado`
+    );
+
+    const tbody = document.getElementById('gmCommissionsTableBody');
+    if (!tbody) return;
+
+    tbody.innerHTML = report.sellerRows
+      .map(
+        (row, idx) => `
+        <tr style="border-top:1px solid rgba(255,255,255,0.06);">
+          <td style="padding:9px;"><strong>${row.name}</strong><br><small style="opacity:0.7;">${row.appliedRateLabel}</small></td>
+          <td style="padding:9px;">${row.qty}</td>
+          <td style="padding:9px;">
+            <input type="number" step="0.01" data-idx="${idx}" data-field="basePerSale" value="${row.basePerSale}" style="width:78px;padding:5px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </td>
+          <td style="padding:9px;">
+            <input type="number" step="1" data-idx="${idx}" data-field="goalQty" value="${row.goalQty}" style="width:66px;padding:5px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </td>
+          <td style="padding:9px;">
+            <input type="number" step="0.01" data-idx="${idx}" data-field="bonusPerSale" value="${row.bonusPerSale}" style="width:78px;padding:5px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);" />
+          </td>
+          <td style="padding:9px;">
+            <select data-idx="${idx}" data-field="mode" style="padding:5px 7px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);">
+              <option value="above" ${row.mode === 'above' ? 'selected' : ''}>Apenas acima da meta</option>
+              <option value="all" ${row.mode === 'all' ? 'selected' : ''}>Todas as vendas</option>
+            </select>
+          </td>
+          <td style="padding:9px;"><strong>${formatMoneyBR(row.commissionAmount)}</strong></td>
+          <td style="padding:9px;">
+            <button type="button" data-save-idx="${idx}" style="padding:5px 10px;border-radius:6px;border:none;background:#3b82f6;color:#fff;cursor:pointer;">Salvar</button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    tbody.querySelectorAll('button[data-save-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.saveIdx);
+        const currentCfg = loadFinUpgradeConfig();
+        const inputs = tbody.querySelectorAll(`[data-idx="${idx}"]`);
+        const target = currentCfg.sellers[idx] || {
+          id: `seller-${idx}`,
+          name: report.sellerRows[idx].name,
+          basePerSale: 10,
+          goalQty: 20,
+          bonusPerSale: 12,
+          mode: 'above',
+        };
+        inputs.forEach((inp) => {
+          const field = inp.dataset.field;
+          if (field === 'mode') target.mode = inp.value;
+          else target[field] = Number(inp.value || 0);
+        });
+        currentCfg.sellers[idx] = target;
+        saveFinUpgradeConfig(currentCfg);
+        renderCommissionsSubtabUI();
+      });
+    });
+  }
+
+  if (typeof applyFinanceSubtab === 'function' && !applyFinanceSubtab.__gmCommWrapped) {
+    const origApply = applyFinanceSubtab;
+    window.applyFinanceSubtab = function (finSubtab) {
+      const commPart = document.getElementById('gmFinanceCommissionsSubtab');
+      if (commPart) commPart.style.display = 'none';
+      return origApply.apply(this, arguments);
+    };
+    window.applyFinanceSubtab.__gmCommWrapped = true;
+  }
+
+  if (typeof window.updateFinanceOverviewCards === 'function' && !window.updateFinanceOverviewCards.__gmPeriodWrapped) {
+    const origUpdate = window.updateFinanceOverviewCards;
+    window.updateFinanceOverviewCards = function () {
+      ensurePeriodFilterInOverview();
+      ensureCommissionsSubtabView();
+      const cfg = loadFinUpgradeConfig();
+      const filteredSales = getFilteredSales(cfg);
+      const filteredEntries = getFilteredEntries(cfg);
+
+      const receitaVendas = filteredSales.reduce((acc, s) => acc + Number(s?.total || 0), 0);
+      const receitaLancamentos = filteredEntries
+        .filter((e) => e?.type === 'Receita')
+        .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
+      const receitaBruta = receitaVendas > 0 ? receitaVendas : receitaLancamentos;
+
+      const custoItensVendas = filteredSales.reduce((acc, s) => {
+        if (!Array.isArray(s?.rawItems)) return acc;
+        return (
+          acc +
+          s.rawItems.reduce((sum, it) => {
+            const qty = Number(it?.qty || 1);
+            const cost = Number(it?.cost || it?.unitCost || 0);
+            return sum + qty * cost;
+          }, 0)
+        );
+      }, 0);
+
+      const cmvEstimado = custoItensVendas > 0 ? custoItensVendas : receitaBruta * 0.45;
+      const despesasLancamentos = filteredEntries
+        .filter((e) => e?.type === 'Despesa')
+        .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
+      const lucroLiquido = receitaBruta - cmvEstimado - despesasLancamentos;
+
+      const setText = (ids, val) => {
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el) {
+            el.textContent = val;
+            return;
+          }
+        }
+      };
+
+      setText(['finMetricGross', 'finMetricReceita'], formatMoneyBR(receitaBruta));
+      setText(['finMetricCmv'], formatMoneyBR(cmvEstimado));
+      setText(['finMetricExpenses', 'finMetricDespesas'], formatMoneyBR(despesasLancamentos));
+      setText(['finMetricNetProfit', 'finMetricNetProf', 'finMetricLucro'], formatMoneyBR(lucroLiquido));
+
+      renderCommissionsSubtabUI();
+      return origUpdate ? undefined : undefined;
+    };
+    window.updateFinanceOverviewCards.__gmPeriodWrapped = true;
+  }
+
+  window.openFinanceCommissionsSubtab = openCommissionsSubtab;
+})();
