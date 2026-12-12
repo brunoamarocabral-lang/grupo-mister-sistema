@@ -9532,19 +9532,32 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
   window.__gmPdvCart = [];
 
-  function parseBrNumber(val) {
+  function parseNumberInput(val) {
     if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-    const cleaned = String(val ?? '')
+    const raw = String(val ?? '')
       .replace(/R\$\s*/gi, '')
-      .replace(/\./g, '')
-      .replace(',', '.')
       .trim();
-    const num = parseFloat(cleaned);
-    return Number.isFinite(num) ? num : 0;
+    if (!raw) return 0;
+    // Se tiver vírgula e ponto, remove pontos de milhar e troca vírgula por ponto
+    if (raw.includes(',') && raw.includes('.')) {
+      const n = parseFloat(raw.replace(/\./g, '').replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    }
+    // Se tiver apenas vírgula, troca vírgula por ponto
+    if (raw.includes(',')) {
+      const n = parseFloat(raw.replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    }
+    // Caso contrário (ex.: input type="number" com ponto decimal como 159.9 ou 79.9)
+    const n = parseFloat(raw);
+    return Number.isFinite(n) ? n : 0;
   }
 
-  function formatBrCurrency(num) {
-    return 'R$ ' + Number(num || 0).toFixed(2).replace('.', ',');
+  function formatBrl(num) {
+    return Number(num || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    });
   }
 
   function normalizeText(str) {
@@ -9571,18 +9584,25 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     return [];
   }
 
-  // 1. Renderiza Carrinho e Total Final nos IDs reais (modalCartTable e modalPayValue)
+  function getSalesArray() {
+    if (Array.isArray(window.sales)) return window.sales;
+    try {
+      if (typeof sales !== 'undefined' && Array.isArray(sales)) return sales;
+    } catch (_) {}
+    return null;
+  }
+
   function renderPdvCartAndTotal() {
     const tbody = document.getElementById('modalCartTable');
     const genDiscInput = document.getElementById('modalGeneralDiscount');
     const payValueInput = document.getElementById('modalPayValue');
 
-    const generalDiscount = Math.max(0, parseBrNumber(genDiscInput?.value));
+    const generalDiscount = Math.max(0, parseNumberInput(genDiscInput?.value));
     const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
     const finalTotal = Math.max(0, grossTotal - generalDiscount);
 
     if (payValueInput) {
-      payValueInput.value = formatBrCurrency(finalTotal);
+      payValueInput.value = formatBrl(finalTotal);
     }
 
     if (!tbody) return;
@@ -9598,9 +9618,9 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
         <tr>
           <td>${item.name}</td>
           <td>${item.qty}</td>
-          <td>${formatBrCurrency(item.unitPrice)}</td>
+          <td>${formatBrl(item.unitPrice)}</td>
           <td style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span>${formatBrCurrency(item.total)}</span>
+            <span>${formatBrl(item.total)}</span>
             <button type="button" data-gm-remove-cart-idx="${idx}" title="Remover" style="background:transparent;border:none;color:#f87171;cursor:pointer;font-weight:bold;font-size:15px;">&times;</button>
           </td>
         </tr>`
@@ -9610,7 +9630,6 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
   window.renderModalCart = renderPdvCartAndTotal;
 
-  // 2. Busca digitável de Cliente sincronizada com #modalClientSelect
   function ensureClientSearchUi() {
     const selectEl = document.getElementById('modalClientSelect');
     if (!selectEl) return null;
@@ -9732,7 +9751,6 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     });
   }
 
-  // 3. Busca de Fragrância em #modalProductSearch
   function renderProductSearchResults(queryText) {
     const searchInput = document.getElementById('modalProductSearch');
     const resultsList = document.getElementById('modalProductResults');
@@ -9762,8 +9780,8 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       .map((p) => {
         const id = p.id ?? p.cod ?? '';
         const name = p.name || p.nome || String(id);
-        const price = p.price ?? p.preco ?? 0;
-        return `<li data-id="${String(id).replace(/"/g, '&quot;')}" data-price="${price}" style="padding:8px 10px;cursor:pointer;">${name} — R$ ${Number(price || 0).toFixed(2).replace('.', ',')}</li>`;
+        const price = parseNumberInput(p.price ?? p.preco ?? 0);
+        return `<li data-id="${String(id).replace(/"/g, '&quot;')}" data-price="${price}" style="padding:8px 10px;cursor:pointer;">${name} — ${formatBrl(price)}</li>`;
       })
       .join('');
 
@@ -9773,8 +9791,8 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       li.addEventListener('mousedown', (ev) => {
         ev.preventDefault();
         const selectedId = li.getAttribute('data-id') || '';
-        const selectedPrice = li.getAttribute('data-price') || '0';
-        const cleanLabel = li.textContent.split(' — R$ ')[0].trim();
+        const selectedPrice = parseNumberInput(li.getAttribute('data-price') || '0');
+        const cleanLabel = li.textContent.split(' — R$')[0].trim();
 
         searchInput.value = cleanLabel;
         if (prodSel) {
@@ -9782,21 +9800,20 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
             const opt = document.createElement('option');
             opt.value = selectedId;
             opt.textContent = cleanLabel;
-            opt.setAttribute('data-price', selectedPrice);
+            opt.setAttribute('data-price', String(selectedPrice));
             prodSel.appendChild(opt);
           }
           prodSel.value = selectedId;
           prodSel.dispatchEvent(new Event('change', { bubbles: true }));
         }
         if (priceInput) {
-          priceInput.value = selectedPrice;
+          priceInput.value = String(selectedPrice);
         }
         resultsList.style.setProperty('display', 'none', 'important');
       });
     });
   }
 
-  // 4. Adicionar Item ao Carrinho (#btnAddModalProduct)
   function handleAddModalProduct() {
     const searchInput = document.getElementById('modalProductSearch');
     const prodSel = document.getElementById('modalProductSelect');
@@ -9824,8 +9841,11 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
 
     const qty = Math.max(1, parseInt(qtyInput?.value || '1', 10) || 1);
-    const unitPrice = parseBrNumber(priceInput?.value) || (prod ? parseBrNumber(prod.price ?? prod.preco) : 0);
-    const itemDiscount = Math.max(0, parseBrNumber(discountInput?.value));
+    const rawInputPrice = String(priceInput?.value ?? '').trim();
+    const unitPrice = rawInputPrice !== ''
+      ? parseNumberInput(rawInputPrice)
+      : (prod ? parseNumberInput(prod.price ?? prod.preco) : 0);
+    const itemDiscount = Math.max(0, parseNumberInput(discountInput?.value));
     const subtotal = Math.max(0, unitPrice * qty - itemDiscount);
 
     window.__gmPdvCart.push({
@@ -9851,7 +9871,16 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
   }
 
-  // 5. Abertura e Fecho limpos do #pdvModalOverlay
+  function closePdvModalDirect() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('active');
+    overlay.style.setProperty('display', 'none', 'important');
+    overlay.style.opacity = '';
+    overlay.style.visibility = '';
+    overlay.style.zIndex = '';
+  }
+
   function openPdvModalDirect() {
     const overlay = document.getElementById('pdvModalOverlay');
     if (!overlay) return;
@@ -9862,6 +9891,11 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     populateClientSelect();
     const clientUi = ensureClientSearchUi();
     if (clientUi && clientUi.input) clientUi.input.value = '';
+
+    const sellerInput = document.getElementById('modalSellerSelect');
+    if (sellerInput && !sellerInput.value) {
+      sellerInput.value = 'BRUNO';
+    }
 
     const genDisc = document.getElementById('modalGeneralDiscount');
     if (genDisc) genDisc.value = '0';
@@ -9876,8 +9910,13 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (obs) obs.value = '';
 
     const saleDate = document.getElementById('modalSaleDate');
-    if (saleDate && typeof window.getNowBrDateTime === 'function') {
-      try { saleDate.value = window.getNowBrDateTime(); } catch (_) {}
+    if (saleDate) {
+      if (typeof window.getNowBrDateTime === 'function') {
+        try { saleDate.value = window.getNowBrDateTime(); } catch (_) {}
+      }
+      if (!saleDate.value) {
+        saleDate.value = new Date().toLocaleString('pt-BR');
+      }
     }
 
     const searchInput = document.getElementById('modalProductSearch');
@@ -9907,14 +9946,116 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     overlay.style.setProperty('z-index', '99999', 'important');
   }
 
-  function closePdvModalDirect() {
-    const overlay = document.getElementById('pdvModalOverlay');
-    if (!overlay) return;
-    overlay.classList.remove('active');
-    overlay.style.setProperty('display', 'none', 'important');
-    overlay.style.opacity = '';
-    overlay.style.visibility = '';
-    overlay.style.zIndex = '';
+  function handleConfirmPdvSale() {
+    if (!window.__gmPdvCart.length) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Adicione ao menos um item ao carrinho antes de finalizar.');
+      } else {
+        alert('Adicione ao menos um item ao carrinho antes de finalizar.');
+      }
+      return;
+    }
+
+    const clientSelect = document.getElementById('modalClientSelect');
+    const clientSearchInput = document.getElementById('gmModalClientSearch');
+    const sellerInput = document.getElementById('modalSellerSelect');
+    const payMethodSelect = document.getElementById('modalPayMethod');
+    const genDiscInput = document.getElementById('modalGeneralDiscount');
+    const shippingMethodSelect = document.getElementById('modalShippingMethod');
+    const channelSelect = document.getElementById('modalContactChannel');
+    const obsInput = document.getElementById('modalOrderObservation');
+    const saleDateInput = document.getElementById('modalSaleDate');
+
+    const selectedClientVal = String(clientSelect?.value || '').trim();
+    const typedClientName = String(clientSearchInput?.value || '').trim();
+    const allClients = getAvailableClients();
+    const matchedClient = allClients.find(
+      (c) =>
+        String(c.id ?? c.cod ?? c.code ?? '') === selectedClientVal ||
+        normalizeText(c.name || c.nome || '') === normalizeText(typedClientName)
+    );
+
+    const clientName =
+      matchedClient?.name ||
+      matchedClient?.nome ||
+      typedClientName ||
+      clientSelect?.selectedOptions?.[0]?.textContent?.trim() ||
+      'Consumidor Final';
+
+    const generalDiscount = Math.max(0, parseNumberInput(genDiscInput?.value));
+    const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
+    const finalTotal = Math.max(0, grossTotal - generalDiscount);
+    const shippingMethod = shippingMethodSelect?.value || 'Retirada na Loja';
+    const channel = channelSelect?.value || 'Loja';
+    const isStorePickup = shippingMethod === 'Retirada na Loja';
+
+    const salesList = getSalesArray();
+    const nextNumber = salesList ? 9054500 + salesList.length + 1 : Date.now();
+
+    const newSale = {
+      id: String(nextNumber),
+      client: clientName,
+      clientId: matchedClient?.id ?? matchedClient?.cod ?? selectedClientVal ?? '',
+      seller: (sellerInput?.value || 'BRUNO').trim(),
+      date: (saleDateInput?.value || new Date().toLocaleString('pt-BR')).trim(),
+      isoDate: new Date().toISOString().split('T')[0],
+      type: 'Venda PDV',
+      shippingMethod,
+      shippingNotes: `Canal: ${channel}`,
+      channel,
+      observation: (obsInput?.value || '').trim(),
+      orderStatus: isStorePickup ? 'Entregue' : 'Em Separação',
+      payment: payMethodSelect?.value || 'Pix',
+      discount: generalDiscount,
+      items: window.__gmPdvCart.map((i) => ({ ...i })),
+      itemsSummary: window.__gmPdvCart.map((i) => `${i.name} (${i.qty}x)`).join(', '),
+      total: finalTotal,
+      status: 'Concluída'
+    };
+
+    if (salesList) {
+      salesList.unshift(newSale);
+    }
+
+    // Baixa estoque se existir lista de produtos
+    const allProds = getAvailableProducts();
+    if (allProds.length) {
+      window.__gmPdvCart.forEach((cartItem) => {
+        const prod = allProds.find(
+          (p) =>
+            (cartItem.prodId && String(p.id ?? p.cod ?? '') === String(cartItem.prodId)) ||
+            normalizeText(p.name || p.nome || '') === normalizeText(cartItem.name)
+        );
+        if (prod && typeof prod.qty === 'number') {
+          prod.qty = Math.max(0, prod.qty - cartItem.qty);
+          if (typeof window.pushStockToNuvemshop === 'function') {
+            try { window.pushStockToNuvemshop(prod); } catch (_) {}
+          }
+        }
+      });
+    }
+
+    // Dispara persistência/renderização se funções do sistema existirem
+    if (typeof window.saveData === 'function') {
+      try { window.saveData(); } catch (_) {}
+    } else if (typeof window.persistAll === 'function') {
+      try { window.persistAll(); } catch (_) {}
+    }
+
+    if (typeof window.renderAll === 'function') {
+      try { window.renderAll(); } catch (_) {}
+    }
+
+    window.__gmPdvCart = [];
+    if (Array.isArray(window.modalCart)) window.modalCart = [];
+    renderPdvCartAndTotal();
+    closePdvModalDirect();
+
+    if (typeof window.showToast === 'function') {
+      window.showToast(`Venda #${newSale.id} finalizada com sucesso!`);
+    } else {
+      alert(`Venda #${newSale.id} finalizada com sucesso!`);
+    }
   }
 
   document.addEventListener('click', (e) => {
@@ -9933,6 +10074,12 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (e.target.closest('#btnAddModalProduct')) {
       e.preventDefault();
       handleAddModalProduct();
+      return;
+    }
+
+    if (e.target.closest('#btnModalConfirmSale')) {
+      e.preventDefault();
+      handleConfirmPdvSale();
       return;
     }
 
