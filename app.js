@@ -9470,26 +9470,38 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     });
   }
 
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-action-trigger]') && !e.target.closest('[data-action-menu]')) {
-      if (openActionMenuKey !== null) {
+ document.addEventListener(
+    'click',
+    (e) => {
+      const clickedEl = e.target.closest('a, button, li');
+      const elId = ((clickedEl && clickedEl.id) || '').toLowerCase();
+      const label = ((clickedEl && clickedEl.textContent) || '').toLowerCase();
+
+      if (
+        elId.includes('pdv') ||
+        label.includes('nova venda') ||
+        label.includes('venda express') ||
+        label.includes('pdv') ||
+        e.target.closest('[role="dialog"], .modal, [id*="modal" i], [id*="venda" i], [id*="pdv" i]')
+      ) {
         openActionMenuKey = null;
-        renderMrEssenceStockView();
+        return;
       }
-    }
-    const target = e.target.closest('a, button, li');
-    if (!target) return;
-    if ((target.textContent || '').toLowerCase().includes('estoque')) {
-      setTimeout(renderMrEssenceStockView, 120);
-      setTimeout(renderMrEssenceStockView, 400);
-    }
-  });
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 250));
-  } else {
-    setTimeout(renderMrEssenceStockView, 250);
-  }
+      if (!e.target.closest('[data-action-trigger]') && !e.target.closest('[data-action-menu]')) {
+        if (openActionMenuKey !== null) {
+          openActionMenuKey = null;
+          if (isStockTabVisible()) {
+            renderMrEssenceStockView();
+          }
+        }
+      }
 
-  window.renderMrEssenceStockView = renderMrEssenceStockView;
-})();
+      if (!clickedEl) return;
+      if (label.includes('estoque')) {
+        setTimeout(renderMrEssenceStockView, 120);
+        setTimeout(renderMrEssenceStockView, 400);
+      }
+    },
+    false
+  );
