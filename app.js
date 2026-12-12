@@ -7440,3 +7440,84 @@ function renderDashboard() {
     }
   });
 })();
+function updateFinanceOverviewCards() {
+  const salesList = Array.isArray(sales) ? sales : [];
+  const entries =
+    typeof gmReadJson === 'function' && typeof GM_FIN_KEYS !== 'undefined'
+      ? gmReadJson(GM_FIN_KEYS.entries) || []
+      : [];
+
+  const money = (v) =>
+    typeof gmFormatCurrency === 'function'
+      ? gmFormatCurrency(v)
+      : typeof fmtBRL === 'function'
+      ? fmtBRL(v)
+      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+
+  const receitaVendas = salesList.reduce((acc, s) => acc + Number(s?.total || 0), 0);
+  const receitaLancamentos = entries
+    .filter((e) => e?.type === 'Receita')
+    .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
+
+  const receitaBruta = receitaVendas > 0 ? receitaVendas : receitaLancamentos;
+
+  const custoItensVendas = salesList.reduce((acc, s) => {
+    if (!Array.isArray(s?.rawItems)) return acc;
+    return (
+      acc +
+      s.rawItems.reduce((sum, it) => {
+        const qty = Number(it?.qty || 1);
+        const cost = Number(it?.cost || it?.unitCost || 0);
+        return sum + qty * cost;
+      }, 0)
+    );
+  }, 0);
+
+  // Se não houver custo unitário cadastrado nos itens/estoque, estima 45% sobre a receita bruta
+  const cmvEstimado = custoItensVendas > 0 ? custoItensVendas : receitaBruta * 0.45;
+
+  const despesasLancamentos = entries
+    .filter((e) => e?.type === 'Despesa')
+    .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
+
+  const lucroLiquido = receitaBruta - cmvEstimado - despesasLancamentos;
+
+  const setMetric = (ids, val) => {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = val;
+        return;
+      }
+    }
+  };
+
+  setMetric(['finMetricReceita', 'finReceitaBruta', 'finReceita'], money(receitaBruta));
+  setMetric(['finMetricCmv', 'finCmvEstimado', 'finCmv'], money(cmvEstimado));
+  setMetric(['finMetricDespesas', 'finDespesas'], money(despesasLancamentos));
+  setMetric(['finMetricLucro', 'finLucroLiquido', 'finLucro'], money(lucroLiquido));
+}
+
+window.updateFinanceOverviewCards = updateFinanceOverviewCards;
+
+(function hookFinanceOverviewRender() {
+  if (window.__gmFinOverviewHooked) return;
+  window.__gmFinOverviewHooked = true;
+
+  if (typeof renderAllFinanceModule === 'function' && !renderAllFinanceModule.__gmWrapped) {
+    const origRenderAllFinance = renderAllFinanceModule;
+    window.renderAllFinanceModule = function (...args) {
+      const res = origRenderAllFinance.apply(this, args);
+      updateFinanceOverviewCards();
+      return res;
+    };
+    window.renderAllFinanceModule.__gmWrapped = true;
+  }
+
+  setInterval(() => {
+    const finSection = document.querySelector('[id*="finance" i], [id*="Finance" i]');
+    if (finSection && finSection.offsetParent !== null) {
+      updateFinanceOverviewCards();
+    }
+  }, 2000);
+})();
