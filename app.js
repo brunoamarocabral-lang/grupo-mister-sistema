@@ -3025,63 +3025,93 @@ function renderRecompraAndBatches() {
 // 8. DASHBOARD, PDV, BOTÃO AÇÕES ▾, EDIÇÃO ITEM POR ITEM & VISUALIZAÇÃO
 // ============================================================================
 function renderDashboard() {
-  const adminFlag = isCurrentUserAdmin();
-  const totalVendas = sales.reduce((acc, s) => acc + Number(s.total || 0), 0);
-  const totalQty = sales.length;
+  const list = Array.isArray(sales) ? sales : [];
+  const adminFlag = typeof isCurrentUserAdmin === 'function' ? isCurrentUserAdmin() : true;
+  const money = (v) =>
+    typeof fmtBRL === 'function'
+      ? fmtBRL(v)
+      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+
+  const totalVendas = list.reduce((acc, s) => acc + Number(s?.total || 0), 0);
+  const totalQty = list.length;
   const ticketMedio = totalQty > 0 ? totalVendas / totalQty : 0;
 
-  const vendasPresenciais = sales.filter(s => s.type !== 'Online / Nuvemshop');
-  const vendasOnline = sales.filter(s => s.type === 'Online / Nuvemshop');
-  const totalPresencialVal = vendasPresenciais.reduce((acc, s) => acc + Number(s.total || 0), 0);
-  const totalOnlineVal = vendasOnline.reduce((acc, s) => acc + Number(s.total || 0), 0);
+  const vendasPresenciais = list.filter((s) => s?.type !== 'Online / Nuvemshop');
+  const vendasOnline = list.filter((s) => s?.type === 'Online / Nuvemshop');
+  const totalPresencialVal = vendasPresenciais.reduce((acc, s) => acc + Number(s?.total || 0), 0);
+  const totalOnlineVal = vendasOnline.reduce((acc, s) => acc + Number(s?.total || 0), 0);
 
   const sharePresencial = totalVendas > 0 ? Number(((totalPresencialVal / totalVendas) * 100).toFixed(1)) : 0;
   const shareOnline = totalVendas > 0 ? Number(((totalOnlineVal / totalVendas) * 100).toFixed(1)) : 0;
 
-  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-  setText('dashReceita', adminFlag ? fmtBRL(totalVendas) : 'Restrito');
+  const pendingShipments = list.filter((s) => {
+    const statusStr = `${s?.orderStatus || ''} ${s?.status || ''}`.toLowerCase();
+    return statusStr.includes('separa') || statusStr.includes('pendente') || statusStr.includes('envio');
+  }).length;
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText('dashReceita', adminFlag ? money(totalVendas) : 'Restrito');
   setText('dashTotalQty', `${totalQty} pedido(s)`);
-  setText('dashTicketMedio', adminFlag ? fmtBRL(ticketMedio) : 'Restrito');
+  setText('dashTicketMedio', adminFlag ? money(ticketMedio) : 'Restrito');
+  setText('dashPendingShipments', `${pendingShipments} pedido(s)`);
   setText('dashPresencialCount', `${vendasPresenciais.length} pedidos`);
   setText('dashOnlineCount', `${vendasOnline.length} pedidos`);
+
+  const clientList = Array.isArray(clients) ? clients : [];
+  const recompraCount = clientList.filter((c) => {
+    const orders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+    return orders.length > 1;
+  }).length;
+  setText('dashRecompraCount', `${recompraCount} cliente(s)`);
 
   const barPres = document.getElementById('chartBarPresencial');
   const barOnl = document.getElementById('chartBarOnline');
   if (barPres) barPres.style.width = `${sharePresencial}%`;
   if (barOnl) barOnl.style.width = `${shareOnline}%`;
-  setText('chartBarPresencialLabel', `${fmtBRL(totalPresencialVal)} (${sharePresencial}%)`);
-  setText('chartBarOnlineLabel', `${fmtBRL(totalOnlineVal)} (${shareOnline}%)`);
+  setText('chartBarPresencialLabel', `${money(totalPresencialVal)} (${sharePresencial}%)`);
+  setText('chartBarOnlineLabel', `${money(totalOnlineVal)} (${shareOnline}%)`);
 
   const tbody = document.getElementById('dashTableSales');
   if (tbody) {
-    tbody.innerHTML = sales.slice(0, 6).map(s => {
-      const shipLabel = s.shippingMethod || 'Retirada na Loja';
-      const shipBadge = shipLabel === 'Motoboy'
-        ? `<span class="badge-tag badge-motoboy">Motoboy</span>`
-        : shipLabel === 'Correios'
-        ? `<span class="badge-tag badge-correios">Correios</span>`
-        : `<span class="badge-tag badge-info">Loja</span>`;
-      const channelBadge = s.type === 'Online / Nuvemshop'
-        ? `<span class="badge-tag badge-nuvem">Nuvemshop</span>`
-        : `<span class="badge-tag badge-info">Loja</span>`;
-      const st = s.orderStatus || 'Em Separação';
+    tbody.innerHTML = list.slice(0, 6).map((s) => {
+      const shipLabel = s?.shippingMethod || 'Retirada na Loja';
+      const shipBadge =
+        shipLabel === 'Motoboy'
+          ? `<span class="badge-tag badge-motoboy">Motoboy</span>`
+          : shipLabel === 'Correios'
+          ? `<span class="badge-tag badge-correios">Correios</span>`
+          : `<span class="badge-tag badge-info">Loja</span>`;
+      const channelBadge =
+        s?.type === 'Online / Nuvemshop'
+          ? `<span class="badge-tag badge-nuvem">Nuvemshop</span>`
+          : `<span class="badge-tag badge-info">Loja</span>`;
+      const st = s?.orderStatus || 'Em Separação';
+      const stBadgeClass =
+        typeof getOrderStatusBadgeClass === 'function'
+          ? getOrderStatusBadgeClass(st)
+          : 'badge-info';
 
       return `
         <tr>
-          <td>${s.date}</td>
-          <td><strong>#${s.id}</strong></td>
+          <td>${s?.date || '—'}</td>
+          <td><strong>#${s?.id || '—'}</strong></td>
           <td>${channelBadge}</td>
-          <td>${s.items || 'Venda PDV'}</td>
+          <td>${s?.items || 'Venda PDV'}</td>
           <td>${shipBadge}</td>
-          <td><span class="badge-tag ${getOrderStatusBadgeClass(st)}">${st}</span></td>
-          <td><span class="badge-tag badge-info">${s.payment || 'Pix'}</span></td>
-          ${adminFlag ? `<td><strong style="color:#34d399;">${fmtBRL(s.total)}</strong></td>` : ''}
+          <td><span class="badge-tag ${stBadgeClass}">${st}</span></td>
+          <td><span class="badge-tag badge-info">${s?.payment || 'Pix'}</span></td>
+          ${adminFlag ? `<td><strong style="color:#34d399;">${money(s?.total)}</strong></td>` : ''}
         </tr>
       `;
     }).join('');
   }
 }
 
+window.renderDashboard = renderDashboard;
 async function pushStockToNuvemshop(product) {
   if (!product || !product.nuvemId || !product.nuvemVarId || !authToken) return false;
   try {
