@@ -7473,7 +7473,6 @@ function updateFinanceOverviewCards() {
     );
   }, 0);
 
-  // Se não houver custo unitário cadastrado nos itens/estoque, estima 45% sobre a receita bruta
   const cmvEstimado = custoItensVendas > 0 ? custoItensVendas : receitaBruta * 0.45;
 
   const despesasLancamentos = entries
@@ -7482,42 +7481,15 @@ function updateFinanceOverviewCards() {
 
   const lucroLiquido = receitaBruta - cmvEstimado - despesasLancamentos;
 
-  const setMetric = (ids, val) => {
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) {
-        el.textContent = val;
-        return;
-      }
-    }
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
   };
 
-  setMetric(['finMetricReceita', 'finReceitaBruta', 'finReceita'], money(receitaBruta));
-  setMetric(['finMetricCmv', 'finCmvEstimado', 'finCmv'], money(cmvEstimado));
-  setMetric(['finMetricDespesas', 'finDespesas'], money(despesasLancamentos));
-  setMetric(['finMetricLucro', 'finLucroLiquido', 'finLucro'], money(lucroLiquido));
+  setText('finMetricGross', money(receitaBruta));
+  setText('finMetricCmv', money(cmvEstimado));
+  setText('finMetricExpenses', money(despesasLancamentos));
+  setText('finMetricNetProf', money(lucroLiquido));
 }
 
 window.updateFinanceOverviewCards = updateFinanceOverviewCards;
-
-(function hookFinanceOverviewRender() {
-  if (window.__gmFinOverviewHooked) return;
-  window.__gmFinOverviewHooked = true;
-
-  if (typeof renderAllFinanceModule === 'function' && !renderAllFinanceModule.__gmWrapped) {
-    const origRenderAllFinance = renderAllFinanceModule;
-    window.renderAllFinanceModule = function (...args) {
-      const res = origRenderAllFinance.apply(this, args);
-      updateFinanceOverviewCards();
-      return res;
-    };
-    window.renderAllFinanceModule.__gmWrapped = true;
-  }
-
-  setInterval(() => {
-    const finSection = document.querySelector('[id*="finance" i], [id*="Finance" i]');
-    if (finSection && finSection.offsetParent !== null) {
-      updateFinanceOverviewCards();
-    }
-  }, 2000);
-})();
