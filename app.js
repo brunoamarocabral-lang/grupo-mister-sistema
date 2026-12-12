@@ -7447,12 +7447,14 @@ function updateFinanceOverviewCards() {
       ? gmReadJson(GM_FIN_KEYS.entries) || []
       : [];
 
-  const money = (v) =>
-    typeof gmFormatCurrency === 'function'
-      ? gmFormatCurrency(v)
-      : typeof fmtBRL === 'function'
-      ? fmtBRL(v)
-      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+  const money = (v) => {
+    if (typeof gmFormatCurrency === 'function') return gmFormatCurrency(v);
+    if (typeof fmtBRL === 'function') return fmtBRL(v);
+    return `R$ ${Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  };
 
   const receitaVendas = salesList.reduce((acc, s) => acc + Number(s?.total || 0), 0);
   const receitaLancamentos = entries
@@ -7473,6 +7475,7 @@ function updateFinanceOverviewCards() {
     );
   }, 0);
 
+  // Mantém estimativa de 45% sobre a receita bruta quando não há custo unitário nos itens/estoque
   const cmvEstimado = custoItensVendas > 0 ? custoItensVendas : receitaBruta * 0.45;
 
   const despesasLancamentos = entries
@@ -7498,3 +7501,25 @@ function updateFinanceOverviewCards() {
 }
 
 window.updateFinanceOverviewCards = updateFinanceOverviewCards;
+
+(function ensureFinanceOverviewLoop() {
+  if (window.__gmFinLoopStarted) return;
+  window.__gmFinLoopStarted = true;
+
+  if (typeof renderAllFinanceModule === 'function' && !renderAllFinanceModule.__gmWrapped) {
+    const orig = renderAllFinanceModule;
+    window.renderAllFinanceModule = function (...args) {
+      const res = orig.apply(this, args);
+      updateFinanceOverviewCards();
+      return res;
+    };
+    window.renderAllFinanceModule.__gmWrapped = true;
+  }
+
+  setInterval(() => {
+    const grossEl = document.getElementById('finMetricGross');
+    if (grossEl && grossEl.offsetParent !== null) {
+      updateFinanceOverviewCards();
+    }
+  }, 1500);
+})();
