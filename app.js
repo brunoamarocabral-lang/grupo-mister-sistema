@@ -9470,7 +9470,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     });
   }
 
- document.addEventListener(
+  document.addEventListener(
     'click',
     (e) => {
       const clickedEl = e.target.closest('a, button, li');
@@ -9505,3 +9505,12 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     },
     false
   );
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 250));
+  } else {
+    setTimeout(renderMrEssenceStockView, 250);
+  }
+
+  window.renderMrEssenceStockView = renderMrEssenceStockView;
+})();
