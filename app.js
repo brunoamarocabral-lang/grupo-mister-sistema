@@ -5458,7 +5458,7 @@ function renderClients() {
     if (el) el.textContent = val;
   };
 
-  // Atualiza os cartões do topo da tela de Clientes
+  // Cartões do topo da tela de Clientes
   const totalBase = list.length;
   const ativosCount = list.filter(
     (c) => String(c.status || 'Ativo').toLowerCase() !== 'inativo'
@@ -5468,11 +5468,11 @@ function renderClients() {
     return perfil.includes('vip');
   }).length;
 
-  setText('clientsTotalCount', totalBase);
-  setText('clientsActiveCount', ativosCount);
-  setText('clientsVipCount', vipCount);
+  setText('metricTotalClientes', totalBase);
+  setText('metricClientesAtivos', ativosCount);
+  setText('metricClientesVip', vipCount);
 
-  const tbody = document.getElementById('tableClientsList');
+  const tbody = document.getElementById('tableClientsDetailed');
   if (!tbody) return;
 
   const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
