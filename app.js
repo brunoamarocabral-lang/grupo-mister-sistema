@@ -5435,33 +5435,71 @@ function initClientsModule() {
 }
 
 function renderClients() {
-  if (typeof ensureClientSearchCustomBar === 'function') ensureClientSearchCustomBar();
+  if (typeof ensureClientSearchCustomBar === 'function') {
+    ensureClientSearchCustomBar();
+  }
+
+  if (typeof extractNuvemshopClientsFromSales === 'function' && Array.isArray(sales)) {
+    clients = extractNuvemshopClientsFromSales(sales, Array.isArray(clients) ? clients : []);
+  }
+
+  const list = Array.isArray(clients) ? clients : [];
+  const money = (v) =>
+    typeof fmtBRL === 'function'
+      ? fmtBRL(v)
+      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+  const digits = (v) =>
+    typeof normalizeDigits === 'function'
+      ? normalizeDigits(v)
+      : String(v || '').replace(/\D/g, '');
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  // Atualiza os cartões do topo da tela de Clientes
+  const totalBase = list.length;
+  const ativosCount = list.filter(
+    (c) => String(c.status || 'Ativo').toLowerCase() !== 'inativo'
+  ).length;
+  const vipCount = list.filter((c) => {
+    const perfil = String(c.profile || c.perfil || c.category || '').toLowerCase();
+    return perfil.includes('vip');
+  }).length;
+
+  setText('clientsTotalCount', totalBase);
+  setText('clientsActiveCount', ativosCount);
+  setText('clientsVipCount', vipCount);
+
   const tbody = document.getElementById('tableClientsList');
   if (!tbody) return;
 
-  clients = extractNuvemshopClientsFromSales(sales, clients);
-
   const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
   const term = rawTerm.toLowerCase();
-  const digitsTerm = normalizeDigits(rawTerm);
+  const digitsTerm = digits(rawTerm);
   const cat = document.getElementById('clientCategoryFilter')?.value || 'todos';
   const scope = typeof clientSearchScope !== 'undefined' ? clientSearchScope : 'all';
 
-  const filtered = clients.filter(c => {
-    const matchCat = cat === 'todos' || String(c.category || '').toLowerCase() === cat.toLowerCase();
+  const filtered = list.filter((c) => {
+    const matchCat =
+      cat === 'todos' || String(c.category || '').toLowerCase() === cat.toLowerCase();
     if (!matchCat) return false;
     if (!term) return true;
 
     const nameMatch = String(c.name || '').toLowerCase().includes(term);
     const cpfMatch = String(c.cpf || '').toLowerCase().includes(term);
     const codMatch = String(c.cod || '').toLowerCase().includes(term);
-    const phoneMatch = Boolean(digitsTerm && normalizeDigits(c.phone).includes(digitsTerm))
-      || String(c.phone || '').toLowerCase().includes(term);
+    const phoneMatch =
+      Boolean(digitsTerm && digits(c.phone).includes(digitsTerm)) ||
+      String(c.phone || '').toLowerCase().includes(term);
 
-    const clientOrders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
-    const orderMatch = clientOrders.some(s =>
-      String(s.id || '').toLowerCase().includes(term)
-      || String(s.items || '').toLowerCase().includes(term)
+    const clientOrders =
+      typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+    const orderMatch = clientOrders.some(
+      (s) =>
+        String(s.id || '').toLowerCase().includes(term) ||
+        String(s.items || '').toLowerCase().includes(term)
     );
 
     if (scope === 'name') return nameMatch || cpfMatch || codMatch;
@@ -5475,89 +5513,40 @@ function renderClients() {
     return;
   }
 
-  tbody.innerHTML = filtered.map(c => {
-    const clientOrders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
-    const totalSpent = clientOrders.reduce((acc, s) => acc + Number(s.total || 0), 0);
-    const addr = typeof formatFullClientAddress === 'function' ? (formatFullClientAddress(c) || '—') : '—';
-    const catBadge = String(c.category || '').toLowerCase().includes('nuvem')
-      ? `<span class="badge-tag badge-nuvem">${c.category}</span>`
-      : `<span class="badge-tag badge-info">${c.category || 'Cliente Final'}</span>`;
+  tbody.innerHTML = filtered
+    .map((c) => {
+      const clientOrders =
+        typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+      const totalSpent = clientOrders.reduce((acc, s) => acc + Number(s.total || 0), 0);
+      const addr =
+        typeof formatFullClientAddress === 'function'
+          ? formatFullClientAddress(c) || '—'
+          : '—';
+      const catBadge = String(c.category || '').toLowerCase().includes('nuvem')
+        ? `<span class="badge-tag badge-nuvem">${c.category}</span>`
+        : `<span class="badge-tag badge-info">${c.category || 'Cliente Final'}</span>`;
+      const actionBtn =
+        typeof renderClientActionButton === 'function'
+          ? renderClientActionButton(c.cod)
+          : `<button type="button" class="btn-sm btn-blue" onclick="openViewClientModal('${c.cod}')">Ver</button>`;
 
-    return `
-      <tr>
-        <td><strong>${c.cod}</strong></td>
-        <td>
-          <strong>${c.name}</strong>
-          <div style="margin-top:0.2rem;">${catBadge}</div>
-        </td>
-        <td>${c.phone || '—'}</td>
-        <td style="max-width:240px;"><small>${addr}</small></td>
-        <td>${clientOrders.length} pedido(s)</td>
-        <td><strong style="color:#34d399;">${fmtBRL(totalSpent)}</strong></td>
-        <td style="white-space:nowrap;">${typeof renderClientActionButton === 'function' ? renderClientActionButton(c.cod) : `<button type="button" class="btn-sm btn-blue" onclick="openViewClientModal('${c.cod}')">Ver</button>`}</td>
-      </tr>
-    `;
-  }).join('');
+      return `
+        <tr>
+          <td><strong>${c.cod || ''}</strong></td>
+          <td>
+            <strong>${c.name || ''}</strong>
+            <div style="margin-top:0.2rem;">${catBadge}</div>
+          </td>
+          <td>${c.phone || '—'}</td>
+          <td style="max-width:240px;"><small>${addr}</small></td>
+          <td>${clientOrders.length} pedido(s)</td>
+          <td><strong style="color:#34d399;">${money(totalSpent)}</strong></td>
+          <td style="white-space:nowrap;">${actionBtn}</td>
+        </tr>
+      `;
+    })
+    .join('');
 }
-
-function renderClients() {
-  ensureClientSearchCustomBar();
-  const tbody = document.getElementById('tableClientsList');
-  if (!tbody) return;
-
-  const rawTerm = (document.getElementById('clientSearchInput')?.value || '').trim();
-  const term = rawTerm.toLowerCase();
-  const digitsTerm = normalizeDigits(rawTerm);
-  const cat = document.getElementById('clientCategoryFilter')?.value || 'todos';
-
-  const matchingOrdersBySearch = !term
-    ? []
-    : sales.filter(s => {
-        const idStr = String(s.id || '').toLowerCase();
-        const clientStr = String(s.client || '').toLowerCase();
-        const phoneStr = normalizeDigits(s.phone);
-        const itemsStr = String(s.items || '').toLowerCase();
-        if (clientSearchScope === 'order') {
-          return idStr.includes(term);
-        }
-        if (clientSearchScope === 'phone') {
-          return Boolean(digitsTerm && phoneStr.includes(digitsTerm));
-        }
-        if (clientSearchScope === 'name') {
-          return clientStr.includes(term);
-        }
-        return idStr.includes(term)
-          || clientStr.includes(term)
-          || itemsStr.includes(term)
-          || Boolean(digitsTerm && phoneStr.includes(digitsTerm));
-      });
-
-  const filtered = clients.filter(c => {
-    const matchCat = cat === 'todos' || c.category === cat;
-    if (!matchCat) return false;
-    if (!term) return true;
-
-    const nameMatch = String(c.name || '').toLowerCase().includes(term);
-    const cpfMatch = String(c.cpf || '').toLowerCase().includes(term);
-    const codMatch = String(c.cod || '').toLowerCase().includes(term);
-    const phoneMatch = Boolean(digitsTerm && normalizeDigits(c.phone).includes(digitsTerm))
-      || String(c.phone || '').toLowerCase().includes(term);
-
-    const clientOrders = getClientSalesHistory(c);
-    const orderMatch = clientOrders.some(s =>
-      String(s.id || '').toLowerCase().includes(term)
-      || String(s.items || '').toLowerCase().includes(term)
-    );
-
-    if (clientSearchScope === 'name') return nameMatch || cpfMatch || codMatch;
-    if (clientSearchScope === 'phone') return phoneMatch;
-    if (clientSearchScope === 'order') return orderMatch;
-    return nameMatch || cpfMatch || codMatch || phoneMatch || orderMatch;
-  });
-
-  renderClientsFilteredTail(filtered, matchingOrdersBySearch, clientSearchScope, tbody);
-}
-
 // ============================================================================
 // MÓDULO DE ESTOQUE COMPLETO
 // ============================================================================
