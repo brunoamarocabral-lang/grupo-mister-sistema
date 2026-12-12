@@ -8757,3 +8757,648 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
   window.openFinanceCommissionsSubtab = openCommissionsSubtab;
   window.openFinanceFeesSubtab = openFeesSubtab;
 })();
+
+
+(function gmMrEssenceStockAndImporterUpgrade() {
+  if (window.__gmMrEssenceStockUpgradeLoaded) return;
+  window.__gmMrEssenceStockUpgradeLoaded = true;
+
+  const DECANTS_STORAGE_KEY = 'gm_mr_essence_stock_v1';
+  const SEALED_STORAGE_KEY = 'gm_mr_essence_sealed_stock_v1';
+  const editingDecantIds = new Set();
+  const editingSealedIds = new Set();
+  let activeStockSubtab = 'all'; // 'all' | 'decants' | 'sealed'
+
+  const initialMrEssenceStock = [
+    { id: 'decant-01', fragrance: '1 Million', batch: 'MR-01', qty2ml: 109, cost2ml: 2.1, qty5ml: 76, cost5ml: 5.25 },
+    { id: 'decant-02', fragrance: '1 Million Lucky', batch: 'MR-02', qty2ml: 1, cost2ml: 3.8, qty5ml: 36, cost5ml: 9.5 },
+    { id: 'decant-03', fragrance: '212 Men', batch: 'MR-03', qty2ml: 63, cost2ml: 3.8, qty5ml: 99, cost5ml: 9.5 },
+    { id: 'decant-04', fragrance: '212 Sexy Men', batch: 'MR-04', qty2ml: 0, cost2ml: 4.93, qty5ml: 5, cost5ml: 12.33 },
+    { id: 'decant-05', fragrance: '212 VIP Black', batch: 'MR-05', qty2ml: 22, cost2ml: 3.12, qty5ml: 53, cost5ml: 7.8 },
+    { id: 'decant-06', fragrance: '212 VIP Rose', batch: 'MR-06', qty2ml: 16, cost2ml: 6.31, qty5ml: 0, cost5ml: 15.78 },
+    { id: 'decant-07', fragrance: 'Allure Homme Sport', batch: 'MR-07', qty2ml: 7, cost2ml: 3.8, qty5ml: 15, cost5ml: 9.5 },
+    { id: 'decant-08', fragrance: 'Animale', batch: 'MR-08', qty2ml: 0, cost2ml: 3.36, qty5ml: 1, cost5ml: 8.39 },
+    { id: 'decant-09', fragrance: 'Armani Code Feminino', batch: 'MR-09', qty2ml: 15, cost2ml: 6.88, qty5ml: 16, cost5ml: 17.19 },
+    { id: 'decant-10', fragrance: 'Azzaro Wanted', batch: 'MR-10', qty2ml: 0, cost2ml: 3.12, qty5ml: 2, cost5ml: 7.8 },
+    { id: 'decant-11', fragrance: 'Black XS Feminino', batch: 'MR-11', qty2ml: 34, cost2ml: 4.65, qty5ml: 35, cost5ml: 11.63 },
+    { id: 'decant-12', fragrance: 'Bleu de Chanel', batch: 'MR-12', qty2ml: 0, cost2ml: 3.8, qty5ml: 0, cost5ml: 9.5 },
+    { id: 'decant-13', fragrance: 'CH', batch: 'MR-13', qty2ml: 22, cost2ml: 7.2, qty5ml: 13, cost5ml: 18 },
+    { id: 'decant-14', fragrance: 'CH MEN', batch: 'MR-14', qty2ml: 2, cost2ml: 7.2, qty5ml: 1, cost5ml: 18 },
+    { id: 'decant-15', fragrance: 'Chanel Chance Fraiche', batch: 'MR-15', qty2ml: 43, cost2ml: 3.8, qty5ml: 0, cost5ml: 9.5 },
+    { id: 'decant-16', fragrance: 'Chanel Chance Tendre', batch: 'MR-16', qty2ml: 17, cost2ml: 3.8, qty5ml: 4, cost5ml: 9.5 },
+    { id: 'decant-17', fragrance: 'Chanel N5', batch: 'MR-17', qty2ml: 1, cost2ml: 11.14, qty5ml: 0, cost5ml: 27.84 },
+    { id: 'decant-18', fragrance: 'Chloe', batch: 'MR-18', qty2ml: 27, cost2ml: 4.93, qty5ml: 12, cost5ml: 12.33 },
+    { id: 'decant-19', fragrance: 'CK Eternity EDP Feminino', batch: 'MR-19', qty2ml: 24, cost2ml: 3.8, qty5ml: 8, cost5ml: 9.5 },
+    { id: 'decant-20', fragrance: 'CK Eternity EDT', batch: 'MR-20', qty2ml: 90, cost2ml: 3.8, qty5ml: 75, cost5ml: 9.5 },
+    { id: 'decant-21', fragrance: 'Dolce & Gabbana The One', batch: 'MR-21', qty2ml: 0, cost2ml: 3.8, qty5ml: 3, cost5ml: 9.5 },
+    { id: 'decant-22', fragrance: 'Dolce Gabbana Light Blue feminino', batch: 'MR-22', qty2ml: 0, cost2ml: 3.8, qty5ml: 8, cost5ml: 9.5 },
+    { id: 'decant-23', fragrance: 'Ferrari Black', batch: 'MR-23', qty2ml: 5, cost2ml: 3.26, qty5ml: 0, cost5ml: 8.16 },
+    { id: 'decant-24', fragrance: 'Hugo Boss Dark Blue', batch: 'MR-24', qty2ml: 0, cost2ml: 4.93, qty5ml: 5, cost5ml: 12.33 },
+    { id: 'decant-25', fragrance: 'Hugo Boss Man', batch: 'MR-25', qty2ml: 36, cost2ml: 3.32, qty5ml: 34, cost5ml: 8.29 },
+    { id: 'decant-26', fragrance: 'Invictus', batch: 'MR-26', qty2ml: 145, cost2ml: 3.18, qty5ml: 213, cost5ml: 7.94 },
+    { id: 'decant-27', fragrance: 'Le male Jean Paul', batch: 'MR-27', qty2ml: 126, cost2ml: 3.12, qty5ml: 75, cost5ml: 7.8 },
+    { id: 'decant-28', fragrance: 'L’Interdit', batch: 'MR-28', qty2ml: 0, cost2ml: 7.2, qty5ml: 1, cost5ml: 18 },
+    { id: 'decant-29', fragrance: 'Lacoste L12.12 Blanc', batch: 'MR-29', qty2ml: 64, cost2ml: 2.87, qty5ml: 55, cost5ml: 7.18 },
+    { id: 'decant-30', fragrance: 'Lacoste Original', batch: 'MR-30', qty2ml: 1, cost2ml: 7.2, qty5ml: 0, cost5ml: 18 },
+    { id: 'decant-31', fragrance: 'Miss Dior Cherie EDP', batch: 'MR-31', qty2ml: 68, cost2ml: 5.69, qty5ml: 6, cost5ml: 14.22 },
+    { id: 'decant-32', fragrance: 'Miss Dior Cherie Edit', batch: 'MR-32', qty2ml: 23, cost2ml: 4.93, qty5ml: 6, cost5ml: 12.33 },
+    { id: 'decant-33', fragrance: 'Montblanc Emblem', batch: 'MR-33', qty2ml: 0, cost2ml: 3.8, qty5ml: 79, cost5ml: 9.5 },
+    { id: 'decant-34', fragrance: 'Montblanc Legend', batch: 'MR-34', qty2ml: 51, cost2ml: 5.84, qty5ml: 59, cost5ml: 14.6 },
+    { id: 'decant-35', fragrance: 'Montblanc Legend Spirit', batch: 'MR-35', qty2ml: 0, cost2ml: 4.93, qty5ml: 2, cost5ml: 12.33 },
+    { id: 'decant-36', fragrance: 'My Way', batch: 'MR-36', qty2ml: 0, cost2ml: 4.18, qty5ml: 1, cost5ml: 10.44 },
+    { id: 'decant-37', fragrance: 'Olympea', batch: 'MR-37', qty2ml: 86, cost2ml: 5.26, qty5ml: 0, cost5ml: 13.14 },
+    { id: 'decant-38', fragrance: 'Polo Black', batch: 'MR-38', qty2ml: 35, cost2ml: 2.67, qty5ml: 22, cost5ml: 6.67 },
+    { id: 'decant-39', fragrance: 'Polo Blue', batch: 'MR-39', qty2ml: 14, cost2ml: 4.93, qty5ml: 2, cost5ml: 12.33 },
+    { id: 'decant-40', fragrance: 'Prada Candy EDP', batch: 'MR-40', qty2ml: 43, cost2ml: 5.26, qty5ml: 57, cost5ml: 13.14 },
+    { id: 'decant-41', fragrance: 'Ralphs Club', batch: 'MR-41', qty2ml: 45, cost2ml: 4.48, qty5ml: 19, cost5ml: 11.2 },
+    { id: 'decant-42', fragrance: 'Versace Dylan Blue', batch: 'MR-42', qty2ml: 27, cost2ml: 3.8, qty5ml: 16, cost5ml: 9.5 },
+    { id: 'decant-43', fragrance: 'Rouge Royal', batch: 'MR-43', qty2ml: 0, cost2ml: 3.8, qty5ml: 3, cost5ml: 9.5 },
+    { id: 'decant-44', fragrance: 'Si', batch: 'MR-44', qty2ml: 0, cost2ml: 7.2, qty5ml: 4, cost5ml: 18 },
+    { id: 'decant-45', fragrance: 'Silver Scent', batch: 'MR-45', qty2ml: 0, cost2ml: 6, qty5ml: 14, cost5ml: 15 },
+  ];
+
+  function enrichDecantRows(rows) {
+    return (rows || []).map((r, i) => {
+      const q2 = Number(r.qty2ml || 0);
+      const c2 = Number(r.cost2ml || 0);
+      const q5 = Number(r.qty5ml || 0);
+      const c5 = Number(r.cost5ml || 0);
+      const total2ml = Number((q2 * c2).toFixed(2));
+      const total5ml = Number((q5 * c5).toFixed(2));
+      const totalValue = Number((total2ml + total5ml).toFixed(2));
+      return {
+        id: r.id || `decant-${String(i + 1).padStart(2, '0')}`,
+        fragrance: String(r.fragrance || r.name || '').trim(),
+        batch: String(r.batch || r.lote || `MR-${String(i + 1).padStart(2, '0')}`).trim(),
+        qty2ml: q2,
+        cost2ml: c2,
+        qty5ml: q5,
+        cost5ml: c5,
+        total2ml,
+        total5ml,
+        totalValue,
+        totalQty: q2 + q5,
+      };
+    });
+  }
+
+  function enrichSealedRows(rows) {
+    return (rows || []).map((r, i) => {
+      const qty = Number(r.qty || 0);
+      const unitCost = Number(r.unitCost || 0);
+      const totalValue = Number((qty * unitCost).toFixed(2));
+      return {
+        id: r.id || `sealed-${String(i + 1).padStart(2, '0')}`,
+        name: String(r.name || r.fragrance || '').trim(),
+        batch: String(r.batch || r.lote || `LAC-${String(i + 1).padStart(2, '0')}`).trim(),
+        volume: String(r.volume || '100 ml').trim(),
+        qty,
+        unitCost,
+        totalValue,
+      };
+    });
+  }
+
+  function loadDecantsList() {
+    try {
+      const raw = localStorage.getItem(DECANTS_STORAGE_KEY);
+      if (!raw) {
+        const seeded = enrichDecantRows(initialMrEssenceStock);
+        localStorage.setItem(DECANTS_STORAGE_KEY, JSON.stringify(seeded));
+        return seeded;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return enrichDecantRows(parsed);
+      return enrichDecantRows(initialMrEssenceStock);
+    } catch (_) {
+      return enrichDecantRows(initialMrEssenceStock);
+    }
+  }
+
+  function saveDecantsList(list) {
+    try {
+      localStorage.setItem(DECANTS_STORAGE_KEY, JSON.stringify(enrichDecantRows(list)));
+    } catch (_) {}
+  }
+
+  function loadSealedList() {
+    try {
+      const raw = localStorage.getItem(SEALED_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? enrichSealedRows(parsed) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveSealedList(list) {
+    try {
+      localStorage.setItem(SEALED_STORAGE_KEY, JSON.stringify(enrichSealedRows(list)));
+    } catch (_) {}
+  }
+
+  function fmtBRLMoney(v) {
+    if (typeof gmFormatCurrency === 'function') return gmFormatCurrency(v);
+    return `R$ ${Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  function syncTopStockSummaryCards(decants, sealed) {
+    const decantUnits = decants.reduce((acc, d) => acc + d.totalQty, 0);
+    const sealedUnits = sealed.reduce((acc, s) => acc + s.qty, 0);
+    const totalUnitsAll = decantUnits + sealedUnits;
+
+    const lowDecants = decants.filter((d) => d.totalQty <= 2).length;
+    const lowSealed = sealed.filter((s) => s.qty <= 2).length;
+    const totalLowStock = lowDecants + lowSealed;
+
+    const cards = Array.from(document.querySelectorAll('div'));
+    for (const card of cards) {
+      const text = (card.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text.startsWith('Unidades Totais') && text.length < 40) {
+        const numEl = Array.from(card.querySelectorAll('*')).find(
+          (el) => el.children.length === 0 && /^\d[\d.]*$/.test((el.textContent || '').trim())
+        );
+        if (numEl) numEl.textContent = String(totalUnitsAll);
+      }
+      if (text.startsWith('Estoque Baixo (≤2)') && text.length < 45) {
+        const numEl = Array.from(card.querySelectorAll('*')).find(
+          (el) => el.children.length === 0 && /^\d[\d.]*$/.test((el.textContent || '').trim())
+        );
+        if (numEl) numEl.textContent = String(totalLowStock);
+      }
+    }
+  }
+
+  function parseRowsFromSheetMatrix(matrix) {
+    if (!Array.isArray(matrix) || !matrix.length) return [];
+    const headerIdx = matrix.findIndex(
+      (row) =>
+        Array.isArray(row) &&
+        row.some((cell) => {
+          const c = String(cell || '').trim().toLowerCase();
+          return c === 'fragrância' || c === 'fragrancia';
+        })
+    );
+    const dataRows = headerIdx >= 0 ? matrix.slice(headerIdx + 1) : matrix;
+    const parsed = [];
+
+    for (const row of dataRows) {
+      if (!Array.isArray(row)) continue;
+      const frag = String(row[0] || '').trim();
+      if (!frag || frag.toLowerCase().startsWith('subtotal') || frag.toLowerCase().startsWith('proporção')) {
+        continue;
+      }
+      const toNum = (val) => {
+        if (val === null || val === undefined || val === '') return 0;
+        const n = Number(String(val).replace(/\./g, '').replace(',', '.'));
+        return isNaN(n) ? Number(String(val).replace(',', '.')) || 0 : n;
+      };
+      parsed.push({
+        fragrance: frag,
+        qty2ml: Math.round(toNum(row[1])),
+        cost2ml: toNum(row[2]),
+        qty5ml: Math.round(toNum(row[3])),
+        cost5ml: toNum(row[4]),
+      });
+    }
+    return enrichDecantRows(parsed);
+  }
+
+  function handleImportedFile(file) {
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+
+    if (window.XLSX && (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv'))) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const data = new Uint8Array(evt.target.result);
+        const wb = window.XLSX.read(data, { type: 'array' });
+        const sheetName = wb.SheetNames.includes('Estoque') ? 'Estoque' : wb.SheetNames[0];
+        const matrix = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
+        const items = parseRowsFromSheetMatrix(matrix);
+        if (items.length) {
+          saveDecantsList(items);
+          renderMrEssenceStockView();
+          alert(`${items.length} fragrâncias importadas da aba "${sheetName}"!`);
+        } else {
+          alert('Nenhuma fragrância válida encontrada na planilha.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      return;
+    }
+
+    if (lower.endsWith('.csv')) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const lines = String(evt.target.result || '')
+          .split(/\r?\n/)
+          .map((l) => l.split(/[;,]/));
+        const items = parseRowsFromSheetMatrix(lines);
+        if (items.length) {
+          saveDecantsList(items);
+          renderMrEssenceStockView();
+          alert(`${items.length} fragrâncias importadas do CSV!`);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      return;
+    }
+
+    alert('Para ler arquivos .xlsx direto no navegador, garanta a biblioteca XLSX carregada ou salve em .csv.');
+  }
+
+  function findStockHostContainer() {
+    const candidates = Array.from(
+      document.querySelectorAll('[id*="stock" i], [id*="estoque" i], [data-section*="estoque" i], [data-tab*="estoque" i]')
+    ).filter((el) => el.offsetParent !== null || el.id.toLowerCase().includes('estoque'));
+
+    for (const el of candidates) {
+      if (el.tagName === 'DIV' || el.tagName === 'SECTION') return el;
+    }
+
+    const headerMatch = Array.from(document.querySelectorAll('h1, h2, h3, button, a')).find(
+      (el) => (el.textContent || '').trim().toLowerCase().includes('estoque')
+    );
+    if (headerMatch) {
+      const parentSec = headerMatch.closest('section, [class*="content" i], [class*="panel" i], [class*="view" i]');
+      if (parentSec) return parentSec;
+    }
+    return null;
+  }
+
+  function renderMrEssenceStockView() {
+    const host = findStockHostContainer();
+    if (!host) return;
+
+    const decants = loadDecantsList();
+    const sealed = loadSealedList();
+    syncTopStockSummaryCards(decants, sealed);
+
+    const total2mlQty = decants.reduce((acc, i) => acc + i.qty2ml, 0);
+    const total5mlQty = decants.reduce((acc, i) => acc + i.qty5ml, 0);
+    const decantsKnownValue = decants.reduce((acc, i) => acc + i.totalValue, 0);
+
+    const sealedQtyTotal = sealed.reduce((acc, s) => acc + s.qty, 0);
+    const sealedValueTotal = sealed.reduce((acc, s) => acc + s.totalValue, 0);
+
+    const allUnitsCount = total2mlQty + total5mlQty + sealedQtyTotal;
+    const allKnownValue = Number((decantsKnownValue + sealedValueTotal).toFixed(2));
+
+    let panel = document.getElementById('gmMrEssenceStockPanel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'gmMrEssenceStockPanel';
+      panel.style.cssText = 'margin-top:16px;';
+      host.appendChild(panel);
+    }
+
+    const tabBtnStyle = (isActive) =>
+      `padding:7px 14px;border-radius:8px;border:1px solid ${
+        isActive ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.12)'
+      };background:${isActive ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'};color:${
+        isActive ? '#fbbf24' : '#e5e7eb'
+      };font-weight:600;font-size:0.82rem;cursor:pointer;`;
+
+    panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0;font-size:1.05rem;">MR. ESSENCE | Estoque Geral, Decants & Lacrados</h3>
+          <small style="opacity:0.75;">${decants.length} fragrâncias em decants • ${sealed.length} item(ns) lacrado(s) • Clique em Editar para alterar todos os campos.</small>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input type="file" id="gmStockImportInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+          <button type="button" id="gmBtnImportStockFile" style="padding:8px 14px;border-radius:8px;border:none;background:#10b981;color:#0b1115;font-weight:600;cursor:pointer;">
+            Importar Planilha (.xlsx / .csv)
+          </button>
+          <button type="button" id="gmBtnAddSealedItem" style="padding:8px 14px;border-radius:8px;border:none;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer;">
+            + Novo Lacrado
+          </button>
+          <button type="button" id="gmBtnResetMrEssenceStock" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;cursor:pointer;">
+            Restaurar Decants Base
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+        <button type="button" data-stock-subtab="all" style="${tabBtnStyle(activeStockSubtab === 'all')}">
+          Total Geral (${allUnitsCount} un.)
+        </button>
+        <button type="button" data-stock-subtab="decants" style="${tabBtnStyle(activeStockSubtab === 'decants')}">
+          Decants (${total2mlQty + total5mlQty} un.)
+        </button>
+        <button type="button" data-stock-subtab="sealed" style="${tabBtnStyle(activeStockSubtab === 'sealed')}">
+          Lacrado (${sealedQtyTotal} un.)
+        </button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Total Geral de Unidades</div>
+          <div style="font-size:1.2rem;font-weight:700;margin-top:4px;">${allUnitsCount}</div>
+        </div>
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Decants (2 ml / 5 ml)</div>
+          <div style="font-size:1.2rem;font-weight:700;margin-top:4px;">${total2mlQty} / ${total5mlQty}</div>
+        </div>
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Lacrado (Unidades)</div>
+          <div style="font-size:1.2rem;font-weight:700;margin-top:4px;">${sealedQtyTotal}</div>
+        </div>
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.78rem;opacity:0.75;">Subtotal Conhecido Geral</div>
+          <div style="font-size:1.2rem;font-weight:700;margin-top:4px;">${fmtBRLMoney(allKnownValue)}</div>
+        </div>
+      </div>
+
+      ${
+        activeStockSubtab === 'all' || activeStockSubtab === 'decants'
+          ? `
+        <div style="margin-bottom:20px;">
+          <div style="font-weight:600;margin-bottom:8px;">Decants (2 ml e 5 ml) — Subtotal: ${fmtBRLMoney(decantsKnownValue)}</div>
+          <div style="overflow-x:auto;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+            <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+              <thead>
+                <tr style="background:rgba(255,255,255,0.04);text-align:left;">
+                  <th style="padding:10px;">Fragrância</th>
+                  <th style="padding:10px;">Lote</th>
+                  <th style="padding:10px;">Qtd. 2 ml</th>
+                  <th style="padding:10px;">Custo 2 ml</th>
+                  <th style="padding:10px;">Qtd. 5 ml</th>
+                  <th style="padding:10px;">Custo 5 ml</th>
+                  <th style="padding:10px;">Total 2 ml</th>
+                  <th style="padding:10px;">Total 5 ml</th>
+                  <th style="padding:10px;">Total Conhecido</th>
+                  <th style="padding:10px;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="gmDecantsStockTableBody">
+                ${decants
+                  .map((it) => {
+                    const isEd = editingDecantIds.has(it.id);
+                    const dis = isEd ? '' : 'disabled';
+                    const op = isEd ? 'opacity:1;' : 'opacity:0.78;';
+                    const inpStyle = `padding:5px 7px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);${op}`;
+                    return `
+                  <tr data-decant-row="${it.id}" style="border-top:1px solid rgba(255,255,255,0.06);">
+                    <td style="padding:8px;">
+                      <input type="text" ${dis} data-d-field="fragrance" value="${it.fragrance}" style="width:170px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">
+                      <input type="text" ${dis} data-d-field="batch" value="${it.batch}" style="width:74px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">
+                      <input type="number" step="1" ${dis} data-d-field="qty2ml" value="${it.qty2ml}" style="width:68px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">
+                      <input type="number" step="0.01" ${dis} data-d-field="cost2ml" value="${it.cost2ml}" style="width:76px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">
+                      <input type="number" step="1" ${dis} data-d-field="qty5ml" value="${it.qty5ml}" style="width:68px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">
+                      <input type="number" step="0.01" ${dis} data-d-field="cost5ml" value="${it.cost5ml}" style="width:76px;${inpStyle}" />
+                    </td>
+                    <td style="padding:8px;">${fmtBRLMoney(it.total2ml)}</td>
+                    <td style="padding:8px;">${fmtBRLMoney(it.total5ml)}</td>
+                    <td style="padding:8px;"><strong>${fmtBRLMoney(it.totalValue)}</strong></td>
+                    <td style="padding:8px;display:flex;gap:6px;">
+                      <button type="button" data-toggle-decant="${it.id}" style="padding:5px 10px;border-radius:6px;border:none;background:${
+                        isEd ? '#10b981' : '#3b82f6'
+                      };color:${isEd ? '#0b1115' : '#fff'};font-weight:600;cursor:pointer;">
+                        ${isEd ? 'Salvar' : 'Editar'}
+                      </button>
+                      <button type="button" data-del-decant="${it.id}" style="padding:5px 8px;border-radius:6px;border:none;background:rgba(239,68,68,0.2);color:#fca5a5;cursor:pointer;">
+                        Excluir
+                      </button>
+                    </td>
+                  </tr>
+                `;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        activeStockSubtab === 'all' || activeStockSubtab === 'sealed'
+          ? `
+        <div>
+          <div style="font-weight:600;margin-bottom:8px;">Lacrado — Subtotal: ${fmtBRLMoney(sealedValueTotal)}</div>
+          <div style="overflow-x:auto;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+            <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+              <thead>
+                <tr style="background:rgba(255,255,255,0.04);text-align:left;">
+                  <th style="padding:10px;">Produto / Fragrância</th>
+                  <th style="padding:10px;">Lote</th>
+                  <th style="padding:10px;">Volume</th>
+                  <th style="padding:10px;">Qtd.</th>
+                  <th style="padding:10px;">Custo Unit.</th>
+                  <th style="padding:10px;">Total</th>
+                  <th style="padding:10px;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="gmSealedStockTableBody">
+                ${
+                  sealed.length
+                    ? sealed
+                        .map((s) => {
+                          const isEd = editingSealedIds.has(s.id);
+                          const dis = isEd ? '' : 'disabled';
+                          const op = isEd ? 'opacity:1;' : 'opacity:0.78;';
+                          const inpStyle = `padding:5px 7px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.16);${op}`;
+                          return `
+                    <tr data-sealed-row="${s.id}" style="border-top:1px solid rgba(255,255,255,0.06);">
+                      <td style="padding:8px;">
+                        <input type="text" ${dis} data-s-field="name" value="${s.name}" style="width:180px;${inpStyle}" />
+                      </td>
+                      <td style="padding:8px;">
+                        <input type="text" ${dis} data-s-field="batch" value="${s.batch}" style="width:82px;${inpStyle}" />
+                      </td>
+                      <td style="padding:8px;">
+                        <input type="text" ${dis} data-s-field="volume" value="${s.volume}" style="width:80px;${inpStyle}" />
+                      </td>
+                      <td style="padding:8px;">
+                        <input type="number" step="1" ${dis} data-s-field="qty" value="${s.qty}" style="width:72px;${inpStyle}" />
+                      </td>
+                      <td style="padding:8px;">
+                        <input type="number" step="0.01" ${dis} data-s-field="unitCost" value="${s.unitCost}" style="width:84px;${inpStyle}" />
+                      </td>
+                      <td style="padding:8px;"><strong>${fmtBRLMoney(s.totalValue)}</strong></td>
+                      <td style="padding:8px;display:flex;gap:6px;">
+                        <button type="button" data-toggle-sealed="${s.id}" style="padding:5px 10px;border-radius:6px;border:none;background:${
+                          isEd ? '#10b981' : '#3b82f6'
+                        };color:${isEd ? '#0b1115' : '#fff'};font-weight:600;cursor:pointer;">
+                          ${isEd ? 'Salvar' : 'Editar'}
+                        </button>
+                        <button type="button" data-del-sealed="${s.id}" style="padding:5px 8px;border-radius:6px;border:none;background:rgba(239,68,68,0.2);color:#fca5a5;cursor:pointer;">
+                          Excluir
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                        })
+                        .join('')
+                    : `<tr><td colspan="7" style="padding:14px;text-align:center;opacity:0.7;">Nenhum item lacrado cadastrado ainda. Clique em "+ Novo Lacrado" para adicionar.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+          : ''
+      }
+    `;
+
+    panel.querySelectorAll('button[data-stock-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeStockSubtab = btn.dataset.stockSubtab || 'all';
+        renderMrEssenceStockView();
+      });
+    });
+
+    const fileInp = document.getElementById('gmStockImportInput');
+    const importBtn = document.getElementById('gmBtnImportStockFile');
+    const addSealedBtn = document.getElementById('gmBtnAddSealedItem');
+    const resetBtn = document.getElementById('gmBtnResetMrEssenceStock');
+
+    if (importBtn && fileInp) {
+      importBtn.onclick = () => fileInp.click();
+      fileInp.onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) handleImportedFile(f);
+        e.target.value = '';
+      };
+    }
+
+    if (addSealedBtn) {
+      addSealedBtn.onclick = () => {
+        const name = prompt('Nome do perfume/produto lacrado:');
+        if (!name || !name.trim()) return;
+        const currentSealed = loadSealedList();
+        const newId = `sealed-${Date.now()}`;
+        currentSealed.push({
+          id: newId,
+          name: name.trim(),
+          batch: `LAC-${String(currentSealed.length + 1).padStart(2, '0')}`,
+          volume: '100 ml',
+          qty: 1,
+          unitCost: 0,
+        });
+        saveSealedList(currentSealed);
+        editingSealedIds.add(newId);
+        activeStockSubtab = 'sealed';
+        renderMrEssenceStockView();
+      };
+    }
+
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        const seeded = enrichDecantRows(initialMrEssenceStock);
+        saveDecantsList(seeded);
+        editingDecantIds.clear();
+        renderMrEssenceStockView();
+      };
+    }
+
+    panel.querySelectorAll('button[data-toggle-decant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.toggleDecant;
+        if (!editingDecantIds.has(id)) {
+          editingDecantIds.add(id);
+          renderMrEssenceStockView();
+          return;
+        }
+        const rowEl = panel.querySelector(`tr[data-decant-row="${id}"]`);
+        if (!rowEl) return;
+        const list = loadDecantsList();
+        const target = list.find((d) => d.id === id);
+        if (target) {
+          rowEl.querySelectorAll('[data-d-field]').forEach((inp) => {
+            const f = inp.dataset.dField;
+            if (f === 'fragrance' || f === 'batch') {
+              target[f] = inp.value.trim();
+            } else {
+              target[f] = Number(String(inp.value || '0').replace(',', '.')) || 0;
+            }
+          });
+          saveDecantsList(list);
+        }
+        editingDecantIds.delete(id);
+        renderMrEssenceStockView();
+      });
+    });
+
+    panel.querySelectorAll('button[data-del-decant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delDecant;
+        const next = loadDecantsList().filter((d) => d.id !== id);
+        saveDecantsList(next);
+        editingDecantIds.delete(id);
+        renderMrEssenceStockView();
+      });
+    });
+
+    panel.querySelectorAll('button[data-toggle-sealed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.toggleSealed;
+        if (!editingSealedIds.has(id)) {
+          editingSealedIds.add(id);
+          renderMrEssenceStockView();
+          return;
+        }
+        const rowEl = panel.querySelector(`tr[data-sealed-row="${id}"]`);
+        if (!rowEl) return;
+        const list = loadSealedList();
+        const target = list.find((s) => s.id === id);
+        if (target) {
+          rowEl.querySelectorAll('[data-s-field]').forEach((inp) => {
+            const f = inp.dataset.sField;
+            if (f === 'name' || f === 'batch' || f === 'volume') {
+              target[f] = inp.value.trim();
+            } else {
+              target[f] = Number(String(inp.value || '0').replace(',', '.')) || 0;
+            }
+          });
+          saveSealedList(list);
+        }
+        editingSealedIds.delete(id);
+        renderMrEssenceStockView();
+      });
+    });
+
+    panel.querySelectorAll('button[data-del-sealed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delSealed;
+        const next = loadSealedList().filter((s) => s.id !== id);
+        saveSealedList(next);
+        editingSealedIds.delete(id);
+        renderMrEssenceStockView();
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('a, button, li');
+    if (!target) return;
+    if ((target.textContent || '').toLowerCase().includes('estoque')) {
+      setTimeout(renderMrEssenceStockView, 80);
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 200));
+  } else {
+    setTimeout(renderMrEssenceStockView, 200);
+  }
+
+  window.renderMrEssenceStockView = renderMrEssenceStockView;
+})();
