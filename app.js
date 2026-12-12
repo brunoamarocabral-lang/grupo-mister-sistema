@@ -10120,3 +10120,188 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (e.target.id === 'modalClientSelect') populateClientSelect();
   });
 })();
+
+(function gmEnsureSaveClientModal() {
+  if (window.__gmEnsureSaveClientModalBound) return;
+  window.__gmEnsureSaveClientModalBound = true;
+
+  function getClientsArray() {
+    if (Array.isArray(window.clients)) return window.clients;
+    try {
+      if (typeof clients !== 'undefined' && Array.isArray(clients)) return clients;
+    } catch (_) {}
+    return null;
+  }
+
+  function findClientModalOverlay() {
+    return (
+      document.getElementById('clientModalOverlay') ||
+      Array.from(document.querySelectorAll('.modal-overlay')).find((el) =>
+        /Cadastrar Cliente/i.test(el.textContent || '')
+      ) ||
+      null
+    );
+  }
+
+  function findSaveClientButton(overlay) {
+    if (!overlay) return null;
+    return (
+      overlay.querySelector('#btnSaveClient, #btnConfirmClient, button[type="submit"]') ||
+      Array.from(overlay.querySelectorAll('button')).find((btn) =>
+        /Salvar Cliente/i.test(btn.textContent || '')
+      ) ||
+      null
+    );
+  }
+
+  function findCancelClientButton(overlay) {
+    if (!overlay) return null;
+    return (
+      overlay.querySelector('#btnCloseClientModal, #btnCancelClient, .btn-close-modal') ||
+      Array.from(overlay.querySelectorAll('button')).find((btn) =>
+        /Cancelar|×/i.test((btn.textContent || '').trim())
+      ) ||
+      null
+    );
+  }
+
+  function closeClientModal(overlay) {
+    if (!overlay) return;
+    overlay.classList.remove('active');
+    overlay.style.setProperty('display', 'none', 'important');
+    overlay.style.opacity = '';
+    overlay.style.visibility = '';
+    overlay.style.zIndex = '';
+  }
+
+  function readFieldByLabelOrPlaceholder(overlay, patterns) {
+    const inputs = Array.from(overlay.querySelectorAll('input, select, textarea'));
+    for (const el of inputs) {
+      const idAndName = `${el.id || ''} ${el.name || ''} ${el.placeholder || ''} ${el.getAttribute('aria-label') || ''}`;
+      const labelEl = el.id ? overlay.querySelector(`label[for="${el.id}"]`) : null;
+      const parentText = el.closest('.form-group')?.querySelector('label')?.textContent || '';
+      const combined = `${idAndName} ${labelEl?.textContent || ''} ${parentText}`;
+      if (patterns.some((rx) => rx.test(combined))) {
+        return String(el.value ?? '').trim();
+      }
+    }
+    return '';
+  }
+
+  function handleSaveClient(overlay) {
+    if (!overlay) return;
+
+    const name = readFieldByLabelOrPlaceholder(overlay, [/nome completo/i, /\bnome\b/i, /client.*name/i]);
+    if (!name) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('Informe o Nome Completo do cliente.');
+      } else {
+        alert('Informe o Nome Completo do cliente.');
+      }
+      return;
+    }
+
+    const phone = readFieldByLabelOrPlaceholder(overlay, [/whatsapp/i, /telefone/i, /celular/i, /phone/i]);
+    const cpf = readFieldByLabelOrPlaceholder(overlay, [/cpf/i, /cnpj/i, /documento/i]);
+    const birthDate = readFieldByLabelOrPlaceholder(overlay, [/nascimento/i, /birth/i]);
+    const category = readFieldByLabelOrPlaceholder(overlay, [/categoria/i, /category/i]) || 'Cliente Final';
+    const cep = readFieldByLabelOrPlaceholder(overlay, [/\bcep\b/i]);
+    const street = readFieldByLabelOrPlaceholder(overlay, [/rua/i, /logradouro/i, /street/i]);
+    const number = readFieldByLabelOrPlaceholder(overlay, [/número/i, /numero/i, /\bnº\b/i]);
+    const complement = readFieldByLabelOrPlaceholder(overlay, [/complemento/i]);
+    const neighborhood = readFieldByLabelOrPlaceholder(overlay, [/bairro/i]);
+    const city = readFieldByLabelOrPlaceholder(overlay, [/cidade/i, /city/i]);
+    const state = readFieldByLabelOrPlaceholder(overlay, [/\buf\b/i, /estado/i]);
+    const notes = readFieldByLabelOrPlaceholder(overlay, [/preferências/i, /preferencias/i, /observaç/i, /observac/i, /notes/i]);
+
+    const clientsList = getClientsArray();
+    const newId = String(Date.now());
+
+    const newClient = {
+      id: newId,
+      cod: newId,
+      name,
+      nome: name,
+      phone,
+      telefone: phone,
+      whatsapp: phone,
+      cpf,
+      birthDate,
+      category,
+      cep,
+      street,
+      number,
+      complement,
+      neighborhood,
+      city,
+      state,
+      notes,
+      createdAt: new Date().toISOString()
+    };
+
+    if (clientsList) {
+      clientsList.unshift(newClient);
+    }
+
+    if (typeof window.saveData === 'function') {
+      try { window.saveData(); } catch (_) {}
+    } else if (typeof window.persistAll === 'function') {
+      try { window.persistAll(); } catch (_) {}
+    }
+
+    if (typeof window.renderClients === 'function') {
+      try { window.renderClients(); } catch (_) {}
+    } else if (typeof window.renderAll === 'function') {
+      try { window.renderAll(); } catch (_) {}
+    }
+
+    // Sincroniza com o <select> de cliente do PDV se existir
+    const pdvClientSel = document.getElementById('modalClientSelect');
+    if (pdvClientSel) {
+      const opt = document.createElement('option');
+      opt.value = newId;
+      opt.textContent = name;
+      pdvClientSel.appendChild(opt);
+      pdvClientSel.value = newId;
+      pdvClientSel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Limpa inputs do modal de cliente e fecha
+    overlay.querySelectorAll('input, textarea').forEach((el) => {
+      if (el.type !== 'hidden' && !el.readOnly) el.value = '';
+    });
+    closeClientModal(overlay);
+
+    if (typeof window.showToast === 'function') {
+      window.showToast(`Cliente "${name}" salvo com sucesso!`);
+    } else {
+      alert(`Cliente "${name}" salvo com sucesso!`);
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const overlay = findClientModalOverlay();
+    if (!overlay) return;
+
+    const saveBtn = findSaveClientButton(overlay);
+    if (saveBtn && e.target.closest('button') === saveBtn) {
+      e.preventDefault();
+      handleSaveClient(overlay);
+      return;
+    }
+
+    const cancelBtn = findCancelClientButton(overlay);
+    if (cancelBtn && e.target.closest('button') === cancelBtn) {
+      e.preventDefault();
+      closeClientModal(overlay);
+    }
+  });
+
+  document.addEventListener('submit', (e) => {
+    const overlay = findClientModalOverlay();
+    if (overlay && overlay.contains(e.target)) {
+      e.preventDefault();
+      handleSaveClient(overlay);
+    }
+  });
+})();
