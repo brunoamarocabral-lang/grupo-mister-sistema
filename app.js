@@ -9608,3 +9608,290 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
   });
 })();
+(function gmRestorePdvSearchAndClients() {
+  if (window.__gmRestorePdvSearchAndClientsBound) return;
+  window.__gmRestorePdvSearchAndClientsBound = true;
+
+  function getAvailableProducts() {
+    if (Array.isArray(window.products) && window.products.length) return window.products;
+    try {
+      if (typeof products !== 'undefined' && Array.isArray(products)) return products;
+    } catch (_) {}
+    return [];
+  }
+
+  function getAvailableClients() {
+    if (Array.isArray(window.clients) && window.clients.length) return window.clients;
+    try {
+      if (typeof clients !== 'undefined' && Array.isArray(clients)) return clients;
+    } catch (_) {}
+    return [];
+  }
+
+  function normalizeText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function populateClientSelect() {
+    const selectEl = document.getElementById('modalClientSelect');
+    if (!selectEl) return;
+    const list = getAvailableClients();
+    if (!list.length) return;
+
+    const currentVal = selectEl.value;
+    const optionsHtml = ['<option value="">Selecione um cliente...</option>'].concat(
+      list.map((c) => {
+        const id = c.id ?? c.cod ?? c.code ?? c.name ?? '';
+        const name = c.name || c.nome || c.client || String(id);
+        return `<option value="${String(id).replace(/"/g, '&quot;')}">${name}</option>`;
+      })
+    );
+    selectEl.innerHTML = optionsHtml.join('');
+    if (currentVal) {
+      selectEl.value = currentVal;
+    }
+  }
+
+  function renderFallbackSearchResults(queryText) {
+    const searchInput = document.getElementById('modalProductSearch');
+    const resultsList = document.getElementById('modalProductResults');
+    const prodSel = document.getElementById('modalProductSelect');
+    const priceInput = document.getElementById('modalProductDisplayPrice');
+
+    if (!searchInput || !resultsList) return;
+
+    if (typeof window.renderPdvProductSearchResults === 'function') {
+      try {
+        window.renderPdvProductSearchResults(queryText);
+        return;
+      } catch (_) {}
+    }
+
+    const q = normalizeText(queryText ?? searchInput.value);
+    const items = getAvailableProducts();
+    const filtered = !q
+      ? items.slice(0, 25)
+      : items.filter((p) => {
+          const hay = normalizeText(`${p.id || ''} ${p.cod || ''} ${p.name || ''} ${p.nome || ''} ${p.category || ''}`);
+          return hay.includes(q);
+        }).slice(0, 25);
+
+    if (!filtered.length) {
+      resultsList.innerHTML = '<li style="padding:8px 10px;opacity:0.75;">Nenhuma fragrância encontrada</li>';
+      resultsList.style.setProperty('display', 'block', 'important');
+      return;
+    }
+
+    resultsList.innerHTML = filtered
+      .map((p) => {
+        const id = p.id ?? p.cod ?? '';
+        const name = p.name || p.nome || String(id);
+        const price = p.price ?? p.preco ?? 0;
+        return `<li data-id="${String(id).replace(/"/g, '&quot;')}" data-price="${price}" style="padding:8px 10px;cursor:pointer;">${name} — R$ ${Number(price || 0).toFixed(2).replace('.', ',')}</li>`;
+      })
+      .join('');
+
+    resultsList.style.setProperty('display', 'block', 'important');
+
+    resultsList.querySelectorAll('li[data-id]').forEach((li) => {
+      li.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        const selectedId = li.getAttribute('data-id') || '';
+        const selectedPrice = li.getAttribute('data-price') || '0';
+        const cleanLabel = li.textContent.split(' — R$ ')[0].trim();
+
+        searchInput.value = cleanLabel;
+        if (prodSel) {
+          prodSel.value = selectedId;
+          prodSel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (priceInput) {
+          priceInput.value = selectedPrice;
+        }
+        resultsList.style.setProperty('display', 'none', 'important');
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpenPdvModal')) {
+      setTimeout(populateClientSelect, 50);
+    }
+    const searchInput = document.getElementById('modalProductSearch');
+    const resultsList = document.getElementById('modalProductResults');
+    if (resultsList && searchInput && !e.target.closest('#modalProductSearch') && !e.target.closest('#modalProductResults')) {
+      resultsList.style.setProperty('display', 'none', 'important');
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'modalProductSearch') {
+      renderFallbackSearchResults(e.target.value);
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'modalProductSearch') {
+      renderFallbackSearchResults(e.target.value);
+    }
+    if (e.target && e.target.id === 'modalClientSelect') {
+      populateClientSelect();
+    }
+  });
+})();
+(function gmEnableClientSearchInPdv() {
+  if (window.__gmEnableClientSearchInPdvBound) return;
+  window.__gmEnableClientSearchInPdvBound = true;
+
+  function norm(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function getClientsList() {
+    if (Array.isArray(window.clients) && window.clients.length) return window.clients;
+    try {
+      if (typeof clients !== 'undefined' && Array.isArray(clients)) return clients;
+    } catch (_) {}
+    return [];
+  }
+
+  function ensureClientSearchUi() {
+    const selectEl = document.getElementById('modalClientSelect');
+    if (!selectEl) return null;
+
+    let wrapper = document.getElementById('gmClientSearchWrapper');
+    if (!wrapper) {
+      wrapper = document.createElement('div');
+      wrapper.id = 'gmClientSearchWrapper';
+      wrapper.style.position = 'relative';
+      wrapper.style.marginBottom = '6px';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = 'gmModalClientSearch';
+      input.placeholder = 'Buscar cliente pelo nome...';
+      input.autocomplete = 'off';
+      input.className = selectEl.className || '';
+      input.style.width = '100%';
+
+      const list = document.createElement('ul');
+      list.id = 'gmModalClientResults';
+      list.style.cssText = [
+        'display:none',
+        'position:absolute',
+        'left:0',
+        'right:0',
+        'top:100%',
+        'z-index:100000',
+        'max-height:200px',
+        'overflow-y:auto',
+        'margin:2px 0 0 0',
+        'padding:0',
+        'list-style:none',
+        'background:#141821',
+        'border:1px solid rgba(255,255,255,0.16)',
+        'border-radius:6px'
+      ].join(';');
+
+      wrapper.appendChild(input);
+      wrapper.appendChild(list);
+      selectEl.parentNode.insertBefore(wrapper, selectEl);
+    }
+
+    return {
+      selectEl,
+      input: document.getElementById('gmModalClientSearch'),
+      list: document.getElementById('gmModalClientResults')
+    };
+  }
+
+  function renderClientResults(queryText) {
+    const ui = ensureClientSearchUi();
+    if (!ui || !ui.input || !ui.list || !ui.selectEl) return;
+
+    const q = norm(queryText ?? ui.input.value);
+    const items = getClientsList();
+
+    const mapped = items.map((c) => {
+      const id = String(c.id ?? c.cod ?? c.code ?? c.name ?? c.nome ?? '');
+      const name = String(c.name || c.nome || c.client || id);
+      const phone = String(c.phone || c.telefone || c.whatsapp || '');
+      return { id, name, phone };
+    });
+
+    const filtered = !q
+      ? mapped.slice(0, 25)
+      : mapped
+          .filter((item) => norm(`${item.name} ${item.phone} ${item.id}`).includes(q))
+          .slice(0, 25);
+
+    if (!filtered.length) {
+      ui.list.innerHTML = '<li style="padding:8px 10px;opacity:0.75;">Nenhum cliente encontrado</li>';
+      ui.list.style.setProperty('display', 'block', 'important');
+      return;
+    }
+
+    ui.list.innerHTML = filtered
+      .map((item) => {
+        const extra = item.phone ? ` <span style="opacity:0.7;font-size:12px;">(${item.phone})</span>` : '';
+        return `<li data-id="${item.id.replace(/"/g, '&quot;')}" data-name="${item.name.replace(/"/g, '&quot;')}" style="padding:8px 10px;cursor:pointer;">${item.name}${extra}</li>`;
+      })
+      .join('');
+
+    ui.list.style.setProperty('display', 'block', 'important');
+
+    ui.list.querySelectorAll('li[data-id]').forEach((li) => {
+      li.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        const chosenId = li.getAttribute('data-id') || '';
+        const chosenName = li.getAttribute('data-name') || '';
+
+        ui.input.value = chosenName;
+        if (!Array.from(ui.selectEl.options).some((o) => String(o.value) === chosenId)) {
+          const opt = document.createElement('option');
+          opt.value = chosenId;
+          opt.textContent = chosenName;
+          ui.selectEl.appendChild(opt);
+        }
+        ui.selectEl.value = chosenId;
+        ui.selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        ui.list.style.setProperty('display', 'none', 'important');
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpenPdvModal')) {
+      setTimeout(() => {
+        const ui = ensureClientSearchUi();
+        if (ui && ui.input) ui.input.value = '';
+      }, 60);
+    }
+
+    const list = document.getElementById('gmModalClientResults');
+    const input = document.getElementById('gmModalClientSearch');
+    if (list && input && !e.target.closest('#gmModalClientSearch') && !e.target.closest('#gmModalClientResults')) {
+      list.style.setProperty('display', 'none', 'important');
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'gmModalClientSearch') {
+      renderClientResults(e.target.value);
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'gmModalClientSearch') {
+      renderClientResults(e.target.value);
+    }
+  });
+})();
