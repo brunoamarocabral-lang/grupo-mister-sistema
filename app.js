@@ -5468,9 +5468,10 @@ function renderClients() {
     return perfil.includes('vip');
   }).length;
 
-  setText('metricTotalClientes', totalBase);
-  setText('metricClientesAtivos', ativosCount);
-  setText('metricClientesVip', vipCount);
+setText('metricTotalPessoas', totalBase);
+setText('metricTotalClientes', totalBase);
+setText('metricClientesAtivos', ativosCount);
+setText('metricClientesVip', vipCount);
 
   const tbody = document.getElementById('tableClientsDetailed');
   if (!tbody) return;
@@ -5547,6 +5548,19 @@ function renderClients() {
     })
     .join('');
 }
+(function bindOpenNewClientButton() {
+  if (window.__gmNewClientBtnBound) return;
+  window.__gmNewClientBtnBound = true;
+
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest('#btnOpenClientModal');
+    if (!btn) return;
+    event.preventDefault();
+    if (typeof openNewClientModal === 'function') {
+      openNewClientModal();
+    }
+  });
+})();
 // ============================================================================
 // MÓDULO DE ESTOQUE COMPLETO
 // ============================================================================
