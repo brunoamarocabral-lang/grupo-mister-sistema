@@ -7287,3 +7287,126 @@ if (document.readyState === 'loading') {
 } else {
   initFinanceModuleBindings();
 }
+function renderDashboard() {
+  const list = Array.isArray(sales) ? sales : [];
+  const money = (v) =>
+    typeof fmtBRL === 'function'
+      ? fmtBRL(v)
+      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  let totalRevenue = 0;
+  let totalQty = 0;
+  let presencialOrders = 0;
+  let presencialRevenue = 0;
+  let onlineOrders = 0;
+  let onlineRevenue = 0;
+  let pendingShipments = 0;
+
+  list.forEach((s) => {
+    const val = Number(s?.total || 0);
+    totalRevenue += val;
+
+    const itemsCount = Array.isArray(s?.rawItems) && s.rawItems.length > 0
+      ? s.rawItems.reduce((acc, it) => acc + Number(it?.qty || 1), 0)
+      : 1;
+    totalQty += itemsCount;
+
+    const channelStr = `${s?.type || ''} ${s?.seller || ''} ${s?.observation || ''}`.toLowerCase();
+    const isOnline = channelStr.includes('nuvem') || channelStr.includes('online');
+
+    if (isOnline) {
+      onlineOrders += 1;
+      onlineRevenue += val;
+    } else {
+      presencialOrders += 1;
+      presencialRevenue += val;
+    }
+
+    const statusStr = `${s?.orderStatus || ''} ${s?.status || ''}`.toLowerCase();
+    if (statusStr.includes('separa') || statusStr.includes('pendente') || statusStr.includes('envio')) {
+      pendingShipments += 1;
+    }
+  });
+
+  const ticketMedio = list.length > 0 ? totalRevenue / list.length : 0;
+
+  setText('dashReceita', money(totalRevenue));
+  setText('dashTotalQty', totalQty);
+  setText('dashTicketMedio', money(ticketMedio));
+  setText('dashPendingShipments', pendingShipments);
+  setText('dashPresencialCount', `${presencialOrders} pedido(s) · ${money(presencialRevenue)}`);
+  setText('dashOnlineCount', `${onlineOrders} pedido(s) · ${money(onlineRevenue)}`);
+
+  // Alertas de Recompra: clientes com mais de 1 pedido ou decants/frascos
+  const clientList = Array.isArray(clients) ? clients : [];
+  const recompraCount = clientList.filter((c) => {
+    const orders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
+    return orders.length > 1;
+  }).length;
+  setText('dashRecompraCount', `${recompraCount} cliente(s)`);
+
+  // Tabela Últimos Pedidos (#dashTableSales)
+  const tbody = document.getElementById('dashTableSales');
+  if (!tbody) return;
+
+  const recentSales = list.slice(0, 10);
+  if (recentSales.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:1rem;">Nenhum pedido encontrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = recentSales
+    .map((s) => {
+      const dataStr = s?.date || s?.isoDate || '—';
+      const pedidoStr = s?.externalId || s?.id || '—';
+      const canalStr = s?.type || s?.seller || '—';
+      const itensStr = s?.items || '—';
+      const entregaStr = s?.shippingMethod || s?.orderStatus || '—';
+      const statusStr = s?.status || s?.orderStatus || '—';
+      const pagtoStr = `${s?.payment || '—'} (${money(s?.total || 0)})`;
+
+      return `
+        <tr>
+          <td>${dataStr}</td>
+          <td><strong>${pedidoStr}</strong></td>
+          <td>${canalStr}</td>
+          <td style="max-width:260px;"><small>${itensStr}</small></td>
+          <td>${entregaStr}</td>
+          <td>${statusStr}</td>
+          <td><strong>${pagtoStr}</strong></td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+(function bindDashboardRender() {
+  if (window.__gmDashBound) return;
+  window.__gmDashBound = true;
+
+  const tryRenderDash = () => {
+    if (document.getElementById('dashTableSales') || document.getElementById('dashReceita')) {
+      renderDashboard();
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', tryRenderDash);
+  } else {
+    tryRenderDash();
+  }
+
+  document.addEventListener('click', (event) => {
+    const navTrigger = event.target.closest('[data-section="dashboard"], [href="#dashboard"], .nav-item, button, a');
+    if (!navTrigger) return;
+    const label = (navTrigger.textContent || '').toLowerCase();
+    if (label.includes('dashboard') || navTrigger.id?.toLowerCase().includes('dash')) {
+      setTimeout(tryRenderDash, 50);
+    }
+  });
+})();
