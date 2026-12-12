@@ -9526,91 +9526,34 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
   window.renderMrEssenceStockView = renderMrEssenceStockView;
 })();
-(function gmEnsurePdvModalTrigger() {
-  if (window.__gmEnsurePdvModalTriggerBound) return;
-  window.__gmEnsurePdvModalTriggerBound = true;
+(function gmPdvFullController() {
+  if (window.__gmPdvFullControllerBound) return;
+  window.__gmPdvFullControllerBound = true;
 
-  function openPdvModalDirect() {
-    const overlay = document.getElementById('pdvModalOverlay');
-    if (!overlay) return;
+  window.__gmPdvCart = [];
 
-    if (Array.isArray(window.modalCart)) {
-      window.modalCart = [];
-    }
-    if (typeof window.renderModalCart === 'function') {
-      try { window.renderModalCart(); } catch (_) {}
-    }
-
-    const genDisc = document.getElementById('modalGeneralDiscount');
-    if (genDisc) genDisc.value = '0';
-
-    const shipMethod = document.getElementById('modalShippingMethod');
-    if (shipMethod) shipMethod.value = 'Retirada na Loja';
-
-    const channelSelect = document.getElementById('modalContactChannel');
-    if (channelSelect) channelSelect.value = 'Loja';
-
-    const obs = document.getElementById('modalOrderObservation');
-    if (obs) obs.value = '';
-
-    const saleDate = document.getElementById('modalSaleDate');
-    if (saleDate && typeof window.getNowBrDateTime === 'function') {
-      try { saleDate.value = window.getNowBrDateTime(); } catch (_) {}
-    }
-
-    const searchInput = document.getElementById('modalProductSearch');
-    if (searchInput) searchInput.value = '';
-
-    const prodSel = document.getElementById('modalProductSelect');
-    if (prodSel) prodSel.value = '';
-
-    const priceInput = document.getElementById('modalProductDisplayPrice');
-    if (priceInput) priceInput.value = '';
-
-    const qtyInput = document.getElementById('modalProductQty');
-    if (qtyInput) qtyInput.value = '1';
-
-    const discountInput = document.getElementById('modalProductDiscount');
-    if (discountInput) discountInput.value = '0';
-
-    const resultsList = document.getElementById('modalProductResults');
-    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
-
-    overlay.classList.add('active');
-    overlay.style.setProperty('display', 'flex', 'important');
-    overlay.style.setProperty('opacity', '1', 'important');
-    overlay.style.setProperty('visibility', 'visible', 'important');
-    overlay.style.setProperty('z-index', '99999', 'important');
+  function parseBrNumber(val) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    const cleaned = String(val ?? '')
+      .replace(/R\$\s*/gi, '')
+      .replace(/\./g, '')
+      .replace(',', '.')
+      .trim();
+    const num = parseFloat(cleaned);
+    return Number.isFinite(num) ? num : 0;
   }
 
-  function closePdvModalDirect() {
-    const overlay = document.getElementById('pdvModalOverlay');
-    if (!overlay) return;
-    overlay.classList.remove('active');
-    overlay.style.setProperty('display', 'none', 'important');
-    overlay.style.opacity = '';
-    overlay.style.visibility = '';
-    overlay.style.zIndex = '';
+  function formatBrCurrency(num) {
+    return 'R$ ' + Number(num || 0).toFixed(2).replace('.', ',');
   }
 
-  document.addEventListener('click', (e) => {
-    const openBtn = e.target.closest('#btnOpenPdvModal');
-    if (openBtn) {
-      e.preventDefault();
-      openPdvModalDirect();
-      return;
-    }
-
-    const closeBtn = e.target.closest('#btnClosePdvModal, #btnModalCancelSale');
-    if (closeBtn) {
-      e.preventDefault();
-      closePdvModalDirect();
-    }
-  });
-})();
-(function gmRestorePdvSearchAndClients() {
-  if (window.__gmRestorePdvSearchAndClientsBound) return;
-  window.__gmRestorePdvSearchAndClientsBound = true;
+  function normalizeText(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
 
   function getAvailableProducts() {
     if (Array.isArray(window.products) && window.products.length) return window.products;
@@ -9628,12 +9571,94 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     return [];
   }
 
-  function normalizeText(str) {
-    return String(str || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
+  // 1. Renderiza Carrinho e Total Final nos IDs reais (modalCartTable e modalPayValue)
+  function renderPdvCartAndTotal() {
+    const tbody = document.getElementById('modalCartTable');
+    const genDiscInput = document.getElementById('modalGeneralDiscount');
+    const payValueInput = document.getElementById('modalPayValue');
+
+    const generalDiscount = Math.max(0, parseBrNumber(genDiscInput?.value));
+    const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
+    const finalTotal = Math.max(0, grossTotal - generalDiscount);
+
+    if (payValueInput) {
+      payValueInput.value = formatBrCurrency(finalTotal);
+    }
+
+    if (!tbody) return;
+
+    if (!window.__gmPdvCart.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;opacity:0.7;padding:12px;">Carrinho vazio</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = window.__gmPdvCart
+      .map(
+        (item, idx) => `
+        <tr>
+          <td>${item.name}</td>
+          <td>${item.qty}</td>
+          <td>${formatBrCurrency(item.unitPrice)}</td>
+          <td style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span>${formatBrCurrency(item.total)}</span>
+            <button type="button" data-gm-remove-cart-idx="${idx}" title="Remover" style="background:transparent;border:none;color:#f87171;cursor:pointer;font-weight:bold;font-size:15px;">&times;</button>
+          </td>
+        </tr>`
+      )
+      .join('');
+  }
+
+  window.renderModalCart = renderPdvCartAndTotal;
+
+  // 2. Busca digitável de Cliente sincronizada com #modalClientSelect
+  function ensureClientSearchUi() {
+    const selectEl = document.getElementById('modalClientSelect');
+    if (!selectEl) return null;
+
+    let wrapper = document.getElementById('gmClientSearchWrapper');
+    if (!wrapper) {
+      wrapper = document.createElement('div');
+      wrapper.id = 'gmClientSearchWrapper';
+      wrapper.style.position = 'relative';
+      wrapper.style.marginBottom = '6px';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = 'gmModalClientSearch';
+      input.placeholder = 'Buscar cliente pelo nome...';
+      input.autocomplete = 'off';
+      input.style.width = '100%';
+
+      const list = document.createElement('ul');
+      list.id = 'gmModalClientResults';
+      list.style.cssText = [
+        'display:none',
+        'position:absolute',
+        'left:0',
+        'right:0',
+        'top:100%',
+        'z-index:100000',
+        'max-height:200px',
+        'overflow-y:auto',
+        'margin:2px 0 0 0',
+        'padding:0',
+        'list-style:none',
+        'background:#141923',
+        'border:1px solid #30363d',
+        'border-radius:8px',
+        'box-shadow:0 12px 28px rgba(0,0,0,0.75)'
+      ].join(';');
+
+      wrapper.appendChild(input);
+      wrapper.appendChild(list);
+      selectEl.parentNode.insertBefore(wrapper, selectEl);
+    }
+
+    return {
+      selectEl,
+      input: document.getElementById('gmModalClientSearch'),
+      list: document.getElementById('gmModalClientResults')
+    };
   }
 
   function populateClientSelect() {
@@ -9651,174 +9676,15 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       })
     );
     selectEl.innerHTML = optionsHtml.join('');
-    if (currentVal) {
-      selectEl.value = currentVal;
-    }
-  }
-
-  function renderFallbackSearchResults(queryText) {
-    const searchInput = document.getElementById('modalProductSearch');
-    const resultsList = document.getElementById('modalProductResults');
-    const prodSel = document.getElementById('modalProductSelect');
-    const priceInput = document.getElementById('modalProductDisplayPrice');
-
-    if (!searchInput || !resultsList) return;
-
-    if (typeof window.renderPdvProductSearchResults === 'function') {
-      try {
-        window.renderPdvProductSearchResults(queryText);
-        return;
-      } catch (_) {}
-    }
-
-    const q = normalizeText(queryText ?? searchInput.value);
-    const items = getAvailableProducts();
-    const filtered = !q
-      ? items.slice(0, 25)
-      : items.filter((p) => {
-          const hay = normalizeText(`${p.id || ''} ${p.cod || ''} ${p.name || ''} ${p.nome || ''} ${p.category || ''}`);
-          return hay.includes(q);
-        }).slice(0, 25);
-
-    if (!filtered.length) {
-      resultsList.innerHTML = '<li style="padding:8px 10px;opacity:0.75;">Nenhuma fragrância encontrada</li>';
-      resultsList.style.setProperty('display', 'block', 'important');
-      return;
-    }
-
-    resultsList.innerHTML = filtered
-      .map((p) => {
-        const id = p.id ?? p.cod ?? '';
-        const name = p.name || p.nome || String(id);
-        const price = p.price ?? p.preco ?? 0;
-        return `<li data-id="${String(id).replace(/"/g, '&quot;')}" data-price="${price}" style="padding:8px 10px;cursor:pointer;">${name} — R$ ${Number(price || 0).toFixed(2).replace('.', ',')}</li>`;
-      })
-      .join('');
-
-    resultsList.style.setProperty('display', 'block', 'important');
-
-    resultsList.querySelectorAll('li[data-id]').forEach((li) => {
-      li.addEventListener('mousedown', (ev) => {
-        ev.preventDefault();
-        const selectedId = li.getAttribute('data-id') || '';
-        const selectedPrice = li.getAttribute('data-price') || '0';
-        const cleanLabel = li.textContent.split(' — R$ ')[0].trim();
-
-        searchInput.value = cleanLabel;
-        if (prodSel) {
-          prodSel.value = selectedId;
-          prodSel.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        if (priceInput) {
-          priceInput.value = selectedPrice;
-        }
-        resultsList.style.setProperty('display', 'none', 'important');
-      });
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnOpenPdvModal')) {
-      setTimeout(populateClientSelect, 50);
-    }
-    const searchInput = document.getElementById('modalProductSearch');
-    const resultsList = document.getElementById('modalProductResults');
-    if (resultsList && searchInput && !e.target.closest('#modalProductSearch') && !e.target.closest('#modalProductResults')) {
-      resultsList.style.setProperty('display', 'none', 'important');
-    }
-  });
-
-  document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'modalProductSearch') {
-      renderFallbackSearchResults(e.target.value);
-    }
-  });
-
-  document.addEventListener('focusin', (e) => {
-    if (e.target && e.target.id === 'modalProductSearch') {
-      renderFallbackSearchResults(e.target.value);
-    }
-    if (e.target && e.target.id === 'modalClientSelect') {
-      populateClientSelect();
-    }
-  });
-})();
-(function gmEnableClientSearchInPdv() {
-  if (window.__gmEnableClientSearchInPdvBound) return;
-  window.__gmEnableClientSearchInPdvBound = true;
-
-  function norm(s) {
-    return String(s || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim();
-  }
-
-  function getClientsList() {
-    if (Array.isArray(window.clients) && window.clients.length) return window.clients;
-    try {
-      if (typeof clients !== 'undefined' && Array.isArray(clients)) return clients;
-    } catch (_) {}
-    return [];
-  }
-
-  function ensureClientSearchUi() {
-    const selectEl = document.getElementById('modalClientSelect');
-    if (!selectEl) return null;
-
-    let wrapper = document.getElementById('gmClientSearchWrapper');
-    if (!wrapper) {
-      wrapper = document.createElement('div');
-      wrapper.id = 'gmClientSearchWrapper';
-      wrapper.style.position = 'relative';
-      wrapper.style.marginBottom = '6px';
-
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.id = 'gmModalClientSearch';
-      input.placeholder = 'Buscar cliente pelo nome...';
-      input.autocomplete = 'off';
-      input.className = selectEl.className || '';
-      input.style.width = '100%';
-
-      const list = document.createElement('ul');
-      list.id = 'gmModalClientResults';
-      list.style.cssText = [
-        'display:none',
-        'position:absolute',
-        'left:0',
-        'right:0',
-        'top:100%',
-        'z-index:100000',
-        'max-height:200px',
-        'overflow-y:auto',
-        'margin:2px 0 0 0',
-        'padding:0',
-        'list-style:none',
-        'background:#141821',
-        'border:1px solid rgba(255,255,255,0.16)',
-        'border-radius:6px'
-      ].join(';');
-
-      wrapper.appendChild(input);
-      wrapper.appendChild(list);
-      selectEl.parentNode.insertBefore(wrapper, selectEl);
-    }
-
-    return {
-      selectEl,
-      input: document.getElementById('gmModalClientSearch'),
-      list: document.getElementById('gmModalClientResults')
-    };
+    if (currentVal) selectEl.value = currentVal;
   }
 
   function renderClientResults(queryText) {
     const ui = ensureClientSearchUi();
     if (!ui || !ui.input || !ui.list || !ui.selectEl) return;
 
-    const q = norm(queryText ?? ui.input.value);
-    const items = getClientsList();
+    const q = normalizeText(queryText ?? ui.input.value);
+    const items = getAvailableClients();
 
     const mapped = items.map((c) => {
       const id = String(c.id ?? c.cod ?? c.code ?? c.name ?? c.nome ?? '');
@@ -9829,9 +9695,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const filtered = !q
       ? mapped.slice(0, 25)
-      : mapped
-          .filter((item) => norm(`${item.name} ${item.phone} ${item.id}`).includes(q))
-          .slice(0, 25);
+      : mapped.filter((item) => normalizeText(`${item.name} ${item.phone} ${item.id}`).includes(q)).slice(0, 25);
 
     if (!filtered.length) {
       ui.list.innerHTML = '<li style="padding:8px 10px;opacity:0.75;">Nenhum cliente encontrado</li>';
@@ -9868,117 +9732,71 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     });
   }
 
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnOpenPdvModal')) {
-      setTimeout(() => {
-        const ui = ensureClientSearchUi();
-        if (ui && ui.input) ui.input.value = '';
-      }, 60);
-    }
+  // 3. Busca de Fragrância em #modalProductSearch
+  function renderProductSearchResults(queryText) {
+    const searchInput = document.getElementById('modalProductSearch');
+    const resultsList = document.getElementById('modalProductResults');
+    const prodSel = document.getElementById('modalProductSelect');
+    const priceInput = document.getElementById('modalProductDisplayPrice');
 
-    const list = document.getElementById('gmModalClientResults');
-    const input = document.getElementById('gmModalClientSearch');
-    if (list && input && !e.target.closest('#gmModalClientSearch') && !e.target.closest('#gmModalClientResults')) {
-      list.style.setProperty('display', 'none', 'important');
-    }
-  });
+    if (!searchInput || !resultsList) return;
 
-  document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'gmModalClientSearch') {
-      renderClientResults(e.target.value);
-    }
-  });
+    const q = normalizeText(queryText ?? searchInput.value);
+    const items = getAvailableProducts();
+    const filtered = !q
+      ? items.slice(0, 25)
+      : items
+          .filter((p) => {
+            const hay = normalizeText(`${p.id || ''} ${p.cod || ''} ${p.name || ''} ${p.nome || ''} ${p.category || ''}`);
+            return hay.includes(q);
+          })
+          .slice(0, 25);
 
-  document.addEventListener('focusin', (e) => {
-    if (e.target && e.target.id === 'gmModalClientSearch') {
-      renderClientResults(e.target.value);
-    }
-  });
-})();
-(function gmRestorePdvCartAndAddItem() {
-  if (window.__gmRestorePdvCartAndAddItemBound) return;
-  window.__gmRestorePdvCartAndAddItemBound = true;
-
-  window.__gmPdvCart = window.__gmPdvCart || [];
-
-  function parseBrNumber(val) {
-    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-    const cleaned = String(val ?? '')
-      .replace(/R\$\s*/gi, '')
-      .replace(/\./g, '')
-      .replace(',', '.')
-      .trim();
-    const num = parseFloat(cleaned);
-    return Number.isFinite(num) ? num : 0;
-  }
-
-  function formatBrCurrency(num) {
-    return 'R$ ' + Number(num || 0).toFixed(2).replace('.', ',');
-  }
-
-  function getProductsArray() {
-    if (Array.isArray(window.products) && window.products.length) return window.products;
-    try {
-      if (typeof products !== 'undefined' && Array.isArray(products)) return products;
-    } catch (_) {}
-    return [];
-  }
-
-  function getCartTableBody() {
-    const overlay = document.getElementById('pdvModalOverlay');
-    if (!overlay) return null;
-    return (
-      document.getElementById('modalCartTableBody') ||
-      document.getElementById('pdvCartBody') ||
-      overlay.querySelector('table tbody')
-    );
-  }
-
-  function renderPdvCartFallback() {
-    const tbody = getCartTableBody();
-    const genDiscInput = document.getElementById('modalGeneralDiscount');
-    const generalDiscount = Math.max(0, parseBrNumber(genDiscInput?.value));
-
-    const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
-    const finalTotal = Math.max(0, grossTotal - generalDiscount);
-
-    const totalEl =
-      document.getElementById('modalTotalFinal') ||
-      document.getElementById('modalFinalTotal');
-
-    if (totalEl) {
-      if ('value' in totalEl && totalEl.tagName === 'INPUT') {
-        totalEl.value = formatBrCurrency(finalTotal);
-      } else {
-        totalEl.textContent = formatBrCurrency(finalTotal);
-      }
-    }
-
-    if (!tbody) return;
-
-    if (!window.__gmPdvCart.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;opacity:0.7;padding:12px;">Carrinho vazio</td></tr>';
+    if (!filtered.length) {
+      resultsList.innerHTML = '<li style="padding:8px 10px;opacity:0.75;">Nenhuma fragrância encontrada</li>';
+      resultsList.style.setProperty('display', 'block', 'important');
       return;
     }
 
-    tbody.innerHTML = window.__gmPdvCart
-      .map(
-        (item, idx) => `
-        <tr>
-          <td style="padding:8px;">${item.name}</td>
-          <td style="padding:8px;">${item.qty}</td>
-          <td style="padding:8px;">${formatBrCurrency(item.unitPrice)}</td>
-          <td style="padding:8px;">${formatBrCurrency(item.total)}</td>
-          <td style="padding:8px;text-align:right;">
-            <button type="button" data-gm-remove-cart-idx="${idx}" style="background:transparent;border:none;color:#f87171;cursor:pointer;font-weight:bold;">×</button>
-          </td>
-        </tr>`
-      )
+    resultsList.innerHTML = filtered
+      .map((p) => {
+        const id = p.id ?? p.cod ?? '';
+        const name = p.name || p.nome || String(id);
+        const price = p.price ?? p.preco ?? 0;
+        return `<li data-id="${String(id).replace(/"/g, '&quot;')}" data-price="${price}" style="padding:8px 10px;cursor:pointer;">${name} — R$ ${Number(price || 0).toFixed(2).replace('.', ',')}</li>`;
+      })
       .join('');
+
+    resultsList.style.setProperty('display', 'block', 'important');
+
+    resultsList.querySelectorAll('li[data-id]').forEach((li) => {
+      li.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        const selectedId = li.getAttribute('data-id') || '';
+        const selectedPrice = li.getAttribute('data-price') || '0';
+        const cleanLabel = li.textContent.split(' — R$ ')[0].trim();
+
+        searchInput.value = cleanLabel;
+        if (prodSel) {
+          if (!Array.from(prodSel.options).some((o) => String(o.value) === selectedId)) {
+            const opt = document.createElement('option');
+            opt.value = selectedId;
+            opt.textContent = cleanLabel;
+            opt.setAttribute('data-price', selectedPrice);
+            prodSel.appendChild(opt);
+          }
+          prodSel.value = selectedId;
+          prodSel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (priceInput) {
+          priceInput.value = selectedPrice;
+        }
+        resultsList.style.setProperty('display', 'none', 'important');
+      });
+    });
   }
 
-  window.renderModalCart = renderPdvCartFallback;
-
+  // 4. Adicionar Item ao Carrinho (#btnAddModalProduct)
   function handleAddModalProduct() {
     const searchInput = document.getElementById('modalProductSearch');
     const prodSel = document.getElementById('modalProductSelect');
@@ -9989,7 +9807,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const selectedId = String(prodSel?.value || '').trim();
     const typedName = String(searchInput?.value || '').trim();
-    const allProds = getProductsArray();
+    const allProds = getAvailableProducts();
 
     let prod = allProds.find((p) => String(p.id ?? p.cod ?? '') === selectedId);
     if (!prod && typedName) {
@@ -10001,7 +9819,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const itemName = prod ? (prod.name || prod.nome || typedName) : typedName;
     if (!itemName) {
-      if (typeof window.showToast === 'function') window.showToast('Selecione ou digite um produto.');
+      if (typeof window.showToast === 'function') window.showToast('Selecione ou digite uma fragrância.');
       return;
     }
 
@@ -10023,7 +9841,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       window.modalCart = [...window.__gmPdvCart];
     }
 
-    renderPdvCartFallback();
+    renderPdvCartAndTotal();
 
     if (searchInput) searchInput.value = '';
     if (prodSel) prodSel.value = '';
@@ -10033,10 +9851,82 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
   }
 
+  // 5. Abertura e Fecho limpos do #pdvModalOverlay
+  function openPdvModalDirect() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return;
+
+    window.__gmPdvCart = [];
+    if (Array.isArray(window.modalCart)) window.modalCart = [];
+
+    populateClientSelect();
+    const clientUi = ensureClientSearchUi();
+    if (clientUi && clientUi.input) clientUi.input.value = '';
+
+    const genDisc = document.getElementById('modalGeneralDiscount');
+    if (genDisc) genDisc.value = '0';
+
+    const shipMethod = document.getElementById('modalShippingMethod');
+    if (shipMethod) shipMethod.value = 'Retirada na Loja';
+
+    const channelSelect = document.getElementById('modalContactChannel');
+    if (channelSelect) channelSelect.value = 'Loja';
+
+    const obs = document.getElementById('modalOrderObservation');
+    if (obs) obs.value = '';
+
+    const saleDate = document.getElementById('modalSaleDate');
+    if (saleDate && typeof window.getNowBrDateTime === 'function') {
+      try { saleDate.value = window.getNowBrDateTime(); } catch (_) {}
+    }
+
+    const searchInput = document.getElementById('modalProductSearch');
+    if (searchInput) searchInput.value = '';
+
+    const prodSel = document.getElementById('modalProductSelect');
+    if (prodSel) prodSel.value = '';
+
+    const priceInput = document.getElementById('modalProductDisplayPrice');
+    if (priceInput) priceInput.value = '';
+
+    const qtyInput = document.getElementById('modalProductQty');
+    if (qtyInput) qtyInput.value = '1';
+
+    const discountInput = document.getElementById('modalProductDiscount');
+    if (discountInput) discountInput.value = '0';
+
+    const resultsList = document.getElementById('modalProductResults');
+    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+
+    renderPdvCartAndTotal();
+
+    overlay.classList.add('active');
+    overlay.style.setProperty('display', 'flex', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('z-index', '99999', 'important');
+  }
+
+  function closePdvModalDirect() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return;
+    overlay.classList.remove('active');
+    overlay.style.setProperty('display', 'none', 'important');
+    overlay.style.opacity = '';
+    overlay.style.visibility = '';
+    overlay.style.zIndex = '';
+  }
+
   document.addEventListener('click', (e) => {
     if (e.target.closest('#btnOpenPdvModal')) {
-      window.__gmPdvCart = [];
-      setTimeout(renderPdvCartFallback, 30);
+      e.preventDefault();
+      openPdvModalDirect();
+      return;
+    }
+
+    if (e.target.closest('#btnClosePdvModal, #btnModalCancelSale')) {
+      e.preventDefault();
+      closePdvModalDirect();
       return;
     }
 
@@ -10052,17 +9942,34 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       const idx = parseInt(removeBtn.getAttribute('data-gm-remove-cart-idx'), 10);
       if (!Number.isNaN(idx)) {
         window.__gmPdvCart.splice(idx, 1);
-        if (Array.isArray(window.modalCart)) {
-          window.modalCart = [...window.__gmPdvCart];
-        }
-        renderPdvCartFallback();
+        if (Array.isArray(window.modalCart)) window.modalCart = [...window.__gmPdvCart];
+        renderPdvCartAndTotal();
       }
+      return;
+    }
+
+    const prodResults = document.getElementById('modalProductResults');
+    if (prodResults && !e.target.closest('#modalProductSearch') && !e.target.closest('#modalProductResults')) {
+      prodResults.style.setProperty('display', 'none', 'important');
+    }
+
+    const clientResults = document.getElementById('gmModalClientResults');
+    if (clientResults && !e.target.closest('#gmModalClientSearch') && !e.target.closest('#gmModalClientResults')) {
+      clientResults.style.setProperty('display', 'none', 'important');
     }
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target && e.target.id === 'modalGeneralDiscount') {
-      renderPdvCartFallback();
-    }
+    if (!e.target) return;
+    if (e.target.id === 'modalProductSearch') renderProductSearchResults(e.target.value);
+    if (e.target.id === 'gmModalClientSearch') renderClientResults(e.target.value);
+    if (e.target.id === 'modalGeneralDiscount') renderPdvCartAndTotal();
+  });
+
+  document.addEventListener('focusin', (e) => {
+    if (!e.target) return;
+    if (e.target.id === 'modalProductSearch') renderProductSearchResults(e.target.value);
+    if (e.target.id === 'gmModalClientSearch') renderClientResults(e.target.value);
+    if (e.target.id === 'modalClientSelect') populateClientSelect();
   });
 })();
