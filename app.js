@@ -8035,56 +8035,80 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     const overviewContainer =
       grossEl.closest('[id*="Overview" i], [id*="overview" i]') ||
       grossEl.parentElement?.parentElement?.parentElement;
-    if (!overviewContainer || document.getElementById('gmFinPeriodFilterBar')) return;
+    if (!overviewContainer) return;
 
     const cfg = loadFinUpgradeConfig();
-    const bar = document.createElement('div');
-    bar.id = 'gmFinPeriodFilterBar';
-    bar.style.cssText =
-      'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px 0;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);';
+    let bar = document.getElementById('gmFinPeriodFilterBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'gmFinPeriodFilterBar';
+      bar.style.cssText =
+        'display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px 0;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);';
 
-    bar.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
-        <strong style="font-size:0.85rem;">Período:</strong>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
-          <span>De:</span>
-          <input type="date" id="gmFinStartDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
-          <span>Até:</span>
-          <input type="date" id="gmFinEndDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
-        </label>
-        <button type="button" id="gmFinClearFilterBtn" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:0.8rem;font-weight:600;cursor:pointer;">
-          Limpar Filtro
-        </button>
-      </div>
-      <span id="gmFinPeriodSummaryBadge" style="font-size:0.8rem;opacity:0.8;"></span>
-    `;
+      bar.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <strong style="font-size:0.85rem;">Período:</strong>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
+            <span>De:</span>
+            <input type="date" id="gmFinStartDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;">
+            <span>Até:</span>
+            <input type="date" id="gmFinEndDate" style="padding:6px 9px;border-radius:8px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);" />
+          </label>
+          <button type="button" id="gmFinClearFilterBtn" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:0.8rem;font-weight:600;cursor:pointer;">
+            Limpar Filtro
+          </button>
+        </div>
+        <span id="gmFinPeriodSummaryBadge" style="font-size:0.8rem;opacity:0.8;"></span>
+      `;
 
-    overviewContainer.prepend(bar);
+      overviewContainer.prepend(bar);
+    } else if (!document.getElementById('gmFinClearFilterBtn')) {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.id = 'gmFinClearFilterBtn';
+      clearBtn.textContent = 'Limpar Filtro';
+      clearBtn.style.cssText =
+        'padding:6px 11px;border-radius:8px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:0.8rem;font-weight:600;cursor:pointer;';
+      const dateGroup = bar.firstElementChild || bar;
+      dateGroup.appendChild(clearBtn);
+    }
 
     const startInp = document.getElementById('gmFinStartDate');
     const endInp = document.getElementById('gmFinEndDate');
     const clearBtn = document.getElementById('gmFinClearFilterBtn');
 
-    startInp.value = cfg.period.startDate || '';
-    endInp.value = cfg.period.endDate || '';
-
-    startInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
-    endInp.addEventListener('change', () => applyExactDates(startInp.value, endInp.value));
-    clearBtn?.addEventListener('click', () => applyExactDates('', ''));
+    if (startInp && !startInp.__gmBound) {
+      startInp.__gmBound = true;
+      startInp.value = cfg.period.startDate || '';
+      startInp.addEventListener('change', () => applyExactDates(startInp.value, endInp?.value || ''));
+    }
+    if (endInp && !endInp.__gmBound) {
+      endInp.__gmBound = true;
+      endInp.value = cfg.period.endDate || '';
+      endInp.addEventListener('change', () => applyExactDates(startInp?.value || '', endInp.value));
+    }
+    if (clearBtn && !clearBtn.__gmBound) {
+      clearBtn.__gmBound = true;
+      clearBtn.addEventListener('click', () => applyExactDates('', ''));
+    }
   }
 
   function makeIconSvg(type) {
     if (type === 'commission') {
       return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-right:6px;"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>';
     }
-    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-right:6px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-right:6px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   }
 
   function applySidebarSelectionNow(activeTab) {
     const labels = ['Visão Geral & Extrato', 'Controle', 'Comissões', 'Taxas'];
-    const candidates = Array.from(document.querySelectorAll('aside a, aside button, nav a, nav button, [class*="sidebar" i] a, [class*="sidebar" i] button, [id*="sidebar" i] a, [id*="sidebar" i] button, a, button'));
+    const candidates = Array.from(
+      document.querySelectorAll(
+        'aside a, aside button, aside li, nav a, nav button, nav li, [class*="sidebar" i] a, [class*="sidebar" i] button, [class*="sidebar" i] li, [id*="sidebar" i] a, [id*="sidebar" i] button, [id*="sidebar" i] li, a, button, li'
+      )
+    );
 
     for (const el of candidates) {
       const txt = (el.textContent || '').trim();
@@ -8101,27 +8125,30 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
         for (const node of [el, wrapper]) {
           node.classList.remove('active', 'is-active', 'selected', 'current', 'open');
           node.removeAttribute('aria-current');
-          node.style.background = '';
-          node.style.backgroundColor = '';
-          node.style.borderColor = '';
-          node.style.color = '';
+          node.style.setProperty('background', 'transparent', 'important');
+          node.style.setProperty('background-color', 'transparent', 'important');
+          node.style.setProperty('border-color', 'transparent', 'important');
+          if (!isTarget) {
+            node.style.removeProperty('color');
+            node.style.removeProperty('font-weight');
+          }
         }
         if (isTarget) {
           el.classList.add('active');
           el.setAttribute('aria-current', 'page');
-          el.style.background = 'rgba(245, 158, 11, 0.18)';
-          el.style.color = '#fbbf24';
-          el.style.fontWeight = '600';
-          el.style.borderRadius = '8px';
+          el.style.setProperty('background', 'rgba(245, 158, 11, 0.18)', 'important');
+          el.style.setProperty('color', '#fbbf24', 'important');
+          el.style.setProperty('font-weight', '600', 'important');
+          el.style.setProperty('border-radius', '8px', 'important');
         }
       } else if (txt === 'Comissões' || txt === 'Taxas') {
         for (const node of [el, wrapper]) {
           node.classList.remove('active', 'is-active', 'selected', 'current');
           node.removeAttribute('aria-current');
-          node.style.background = '';
-          node.style.backgroundColor = '';
-          node.style.color = '';
-          node.style.fontWeight = '';
+          node.style.removeProperty('background');
+          node.style.removeProperty('background-color');
+          node.style.removeProperty('color');
+          node.style.removeProperty('font-weight');
         }
       }
     }
@@ -8129,7 +8156,8 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
   function updateSidebarHighlight(activeTab) {
     applySidebarSelectionNow(activeTab);
-    setTimeout(() => applySidebarSelectionNow(activeTab), 60);
+    setTimeout(() => applySidebarSelectionNow(activeTab), 80);
+    setTimeout(() => applySidebarSelectionNow(activeTab), 250);
   }
 
   function ensureSplitFinanceSubtabs() {
