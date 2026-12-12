@@ -9895,3 +9895,181 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
   });
 })();
+(function gmRestorePdvCartAndAddItem() {
+  if (window.__gmRestorePdvCartAndAddItemBound) return;
+  window.__gmRestorePdvCartAndAddItemBound = true;
+
+  window.__gmPdvCart = window.__gmPdvCart || [];
+
+  function parseBrNumber(val) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    const cleaned = String(val ?? '')
+      .replace(/R\$\s*/gi, '')
+      .replace(/\./g, '')
+      .replace(',', '.')
+      .trim();
+    const num = parseFloat(cleaned);
+    return Number.isFinite(num) ? num : 0;
+  }
+
+  function formatBrCurrency(num) {
+    return 'R$ ' + Number(num || 0).toFixed(2).replace('.', ',');
+  }
+
+  function getProductsArray() {
+    if (Array.isArray(window.products) && window.products.length) return window.products;
+    try {
+      if (typeof products !== 'undefined' && Array.isArray(products)) return products;
+    } catch (_) {}
+    return [];
+  }
+
+  function getCartTableBody() {
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (!overlay) return null;
+    return (
+      document.getElementById('modalCartTableBody') ||
+      document.getElementById('pdvCartBody') ||
+      overlay.querySelector('table tbody')
+    );
+  }
+
+  function renderPdvCartFallback() {
+    const tbody = getCartTableBody();
+    const genDiscInput = document.getElementById('modalGeneralDiscount');
+    const generalDiscount = Math.max(0, parseBrNumber(genDiscInput?.value));
+
+    const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
+    const finalTotal = Math.max(0, grossTotal - generalDiscount);
+
+    // Atualiza o campo Total Final dentro do modal
+    const overlay = document.getElementById('pdvModalOverlay');
+    if (overlay) {
+      const totalEl =
+        document.getElementById('modalTotalFinal') ||
+        document.getElementById('modalFinalTotal') ||
+        Array.from(overlay.querySelectorAll('div, span, input')).find((el) => {
+          const prevLabel = el.previousElementSibling?.textContent || el.parentElement?.textContent || '';
+          return /Total Final/i.test(prevLabel) && el !== genDiscInput && el.tagName !== 'LABEL';
+        });
+
+      if (totalEl) {
+        if ('value' in totalEl && totalEl.tagName === 'INPUT') {
+          totalEl.value = formatBrCurrency(finalTotal);
+        } else {
+          totalEl.textContent = formatBrCurrency(finalTotal);
+        }
+      }
+    }
+
+    if (!tbody) return;
+
+    if (!window.__gmPdvCart.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;opacity:0.7;padding:12px;">Carrinho vazio</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = window.__gmPdvCart
+      .map(
+        (item, idx) => `
+        <tr>
+          <td style="padding:8px;">${item.name}</td>
+          <td style="padding:8px;">${item.qty}</td>
+          <td style="padding:8px;">${formatBrCurrency(item.unitPrice)}</td>
+          <td style="padding:8px;">${formatBrCurrency(item.total)}</td>
+          <td style="padding:8px;text-align:right;">
+            <button type="button" data-gm-remove-cart-idx="${idx}" style="background:transparent;border:none;color:#f87171;cursor:pointer;font-weight:bold;">×</button>
+          </td>
+        </tr>`
+      )
+      .join('');
+  }
+
+  window.renderModalCart = renderPdvCartFallback;
+
+  function handleAddModalProduct() {
+    const searchInput = document.getElementById('modalProductSearch');
+    const prodSel = document.getElementById('modalProductSelect');
+    const priceInput = document.getElementById('modalProductDisplayPrice');
+    const qtyInput = document.getElementById('modalProductQty');
+    const discountInput = document.getElementById('modalProductDiscount');
+    const resultsList = document.getElementById('modalProductResults');
+
+    const selectedId = String(prodSel?.value || '').trim();
+    const typedName = String(searchInput?.value || '').trim();
+    const allProds = getProductsArray();
+
+    let prod = allProds.find((p) => String(p.id ?? p.cod ?? '') === selectedId);
+    if (!prod && typedName) {
+      const lower = typedName.toLowerCase();
+      prod = allProds.find((p) => String(p.name || p.nome || '').toLowerCase() === lower) ||
+             allProds.find((p) => String(p.name || p.nome || '').toLowerCase().includes(lower));
+    }
+
+    const itemName = prod ? (prod.name || prod.nome || typedName) : typedName;
+    if (!itemName) {
+      if (typeof window.showToast === 'function') window.showToast('Selecione ou digite um produto.');
+      return;
+    }
+
+    const qty = Math.max(1, parseInt(qtyInput?.value || '1', 10) || 1);
+    const unitPrice = parseBrNumber(priceInput?.value) || (prod ? parseBrNumber(prod.price ?? prod.preco) : 0);
+    const itemDiscount = Math.max(0, parseBrNumber(discountInput?.value));
+    const subtotal = Math.max(0, unitPrice * qty - itemDiscount);
+
+    window.__gmPdvCart.push({
+      prodId: prod ? (prod.id ?? prod.cod ?? '') : '',
+      name: itemName,
+      qty,
+      unitPrice,
+      discount: itemDiscount,
+      total: subtotal
+    });
+
+    if (Array.isArray(window.modalCart)) {
+      window.modalCart = [...window.__gmPdvCart];
+    }
+
+    renderPdvCartFallback();
+
+    if (searchInput) searchInput.value = '';
+    if (prodSel) prodSel.value = '';
+    if (priceInput) priceInput.value = '';
+    if (qtyInput) qtyInput.value = '1';
+    if (discountInput) discountInput.value = '0';
+    if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpenPdvModal')) {
+      window.__gmPdvCart = [];
+      setTimeout(renderPdvCartFallback, 30);
+      return;
+    }
+
+    if (e.target.closest('#btnAddModalProduct')) {
+      e.preventDefault();
+      handleAddModalProduct();
+      return;
+    }
+
+    const removeBtn = e.target.closest('[data-gm-remove-cart-idx]');
+    if (removeBtn) {
+      e.preventDefault();
+      const idx = parseInt(removeBtn.getAttribute('data-gm-remove-cart-idx'), 10);
+      if (!Number.isNaN(idx)) {
+        window.__gmPdvCart.splice(idx, 1);
+        if (Array.isArray(window.modalCart)) {
+          window.modalCart = [...window.__gmPdvCart];
+        }
+        renderPdvCartFallback();
+      }
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'modalGeneralDiscount') {
+      renderPdvCartFallback();
+    }
+  });
+})();
