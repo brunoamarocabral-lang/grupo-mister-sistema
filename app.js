@@ -8917,6 +8917,14 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     })}`;
   }
 
+  function isStockTabVisible() {
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, div, span'));
+    return headings.some((el) => {
+      const txt = (el.textContent || '').trim();
+      return (txt === 'Estoque & Lotes' || txt.includes('Estoque & Lotes')) && el.offsetParent !== null;
+    });
+  }
+
   function syncTopStockSummaryCards(decants, sealed) {
     const decantUnits = decants.reduce((acc, d) => acc + d.totalQty, 0);
     const sealedUnits = sealed.reduce((acc, s) => acc + s.totalQty, 0);
@@ -8928,6 +8936,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const cards = Array.from(document.querySelectorAll('div'));
     for (const card of cards) {
+      if (card.offsetParent === null) continue;
       const text = (card.textContent || '').replace(/\s+/g, ' ').trim();
       if (text.startsWith('Unidades Totais') && text.length < 40) {
         const numEl = Array.from(card.querySelectorAll('*')).find(
@@ -9028,20 +9037,22 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
   }
 
   function findStockHostContainer() {
+    if (!isStockTabVisible()) return null;
+
     const candidates = Array.from(
       document.querySelectorAll('[id*="stock" i], [id*="estoque" i], [data-section*="estoque" i], [data-tab*="estoque" i]')
-    ).filter((el) => el.offsetParent !== null || el.id.toLowerCase().includes('estoque'));
+    ).filter((el) => el.offsetParent !== null);
 
     for (const el of candidates) {
       if (el.tagName === 'DIV' || el.tagName === 'SECTION') return el;
     }
 
-    const headerMatch = Array.from(document.querySelectorAll('h1, h2, h3, button, a')).find(
-      (el) => (el.textContent || '').trim().toLowerCase().includes('estoque')
+    const headerMatch = Array.from(document.querySelectorAll('h1, h2, h3, div')).find(
+      (el) => el.offsetParent !== null && (el.textContent || '').trim() === 'Estoque & Lotes'
     );
     if (headerMatch) {
-      const parentSec = headerMatch.closest('section, [class*="content" i], [class*="panel" i], [class*="view" i]');
-      if (parentSec) return parentSec;
+      const parentSec = headerMatch.closest('section, main, [class*="content" i], [class*="panel" i], [class*="view" i]');
+      if (parentSec && parentSec.offsetParent !== null) return parentSec;
     }
     return null;
   }
@@ -9057,7 +9068,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
         ${
           isOpen
             ? `
-          <div data-action-menu="${menuKey}" style="position:fixed;z-index:9999;min-width:170px;padding:6px;border-radius:10px;background:#141821;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 28px rgba(0,0,0,0.55);display:flex;flex-direction:column;gap:2px;">
+          <div data-action-menu="${menuKey}" style="position:fixed;z-index:9999;min-width:175px;padding:6px;border-radius:10px;background:#141821;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 28px rgba(0,0,0,0.55);display:flex;flex-direction:column;gap:2px;">
             <button type="button" data-menu-cmd="edit" data-menu-key="${menuKey}" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:none;border-radius:7px;background:transparent;color:#93c5fd;font-size:0.82rem;font-weight:500;text-align:left;cursor:pointer;">
               <span>✏️</span><span>${isEditing ? 'Salvar Alterações' : 'Editar'}</span>
             </button>
@@ -9160,8 +9171,12 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
   }
 
   function renderMrEssenceStockView() {
+    const existingPanel = document.getElementById('gmMrEssenceStockPanel');
     const host = findStockHostContainer();
-    if (!host) return;
+    if (!host) {
+      if (existingPanel) existingPanel.style.display = 'none';
+      return;
+    }
 
     const decants = loadDecantsList();
     const sealed = loadSealedList();
@@ -9177,13 +9192,16 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     const allUnitsCount = decantUnits + sealedUnits;
     const allKnownValue = Number((decantsKnownValue + sealedKnownValue).toFixed(2));
 
-    let panel = document.getElementById('gmMrEssenceStockPanel');
+    let panel = existingPanel;
     if (!panel) {
       panel = document.createElement('div');
       panel.id = 'gmMrEssenceStockPanel';
       panel.style.cssText = 'margin-top:16px;';
       host.appendChild(panel);
+    } else if (panel.parentElement !== host) {
+      host.appendChild(panel);
     }
+    panel.style.display = 'block';
 
     const tabBtnStyle = (isActive) =>
       `padding:7px 14px;border-radius:8px;border:1px solid ${
@@ -9191,6 +9209,34 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       };background:${isActive ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'};color:${
         isActive ? '#fbbf24' : '#e5e7eb'
       };font-weight:600;font-size:0.82rem;cursor:pointer;`;
+
+    const tablesHtml =
+      activeStockSubtab === 'all'
+        ? renderFullParityTableHtml({
+            kind: 'decant',
+            items: decants,
+            editingSet: editingDecantIds,
+            subtotalValue: decantsKnownValue,
+          }) +
+          renderFullParityTableHtml({
+            kind: 'sealed',
+            items: sealed,
+            editingSet: editingSealedIds,
+            subtotalValue: sealedKnownValue,
+          })
+        : activeStockSubtab === 'decants'
+        ? renderFullParityTableHtml({
+            kind: 'decant',
+            items: decants,
+            editingSet: editingDecantIds,
+            subtotalValue: decantsKnownValue,
+          })
+        : renderFullParityTableHtml({
+            kind: 'sealed',
+            items: sealed,
+            editingSet: editingSealedIds,
+            subtotalValue: sealedKnownValue,
+          });
 
     panel.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -9243,35 +9289,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
         </div>
       </div>
 
-      ${
-        activeStockSubtab === 'all'
-          ? buildActionDropdownHtml('all', false) &&
-            renderFullParityTableHtml({
-              kind: 'decant',
-              items: decants,
-              editingSet: editingDecantIds,
-              subtotalValue: decantsKnownValue,
-            }) +
-            renderFullParityTableHtml({
-              kind: 'sealed',
-              items: sealed,
-              editingSet: editingSealedIds,
-              subtotalValue: sealedKnownValue,
-            })
-          : activeStockSubtab === 'decants'
-          ? renderFullParityTableHtml({
-              kind: 'decant',
-              items: decants,
-              editingSet: editingDecantIds,
-              subtotalValue: decantsKnownValue,
-            })
-          : renderFullParityTableHtml({
-              kind: 'sealed',
-              items: sealed,
-              editingSet: editingSealedIds,
-              subtotalValue: sealedKnownValue,
-            })
-      }
+      ${tablesHtml}
     `;
 
     panel.querySelectorAll('button[data-stock-subtab]').forEach((btn) => {
@@ -9462,14 +9480,15 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     const target = e.target.closest('a, button, li');
     if (!target) return;
     if ((target.textContent || '').toLowerCase().includes('estoque')) {
-      setTimeout(renderMrEssenceStockView, 80);
+      setTimeout(renderMrEssenceStockView, 120);
+      setTimeout(renderMrEssenceStockView, 400);
     }
   });
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 200));
+    document.addEventListener('DOMContentLoaded', () => setTimeout(renderMrEssenceStockView, 250));
   } else {
-    setTimeout(renderMrEssenceStockView, 200);
+    setTimeout(renderMrEssenceStockView, 250);
   }
 
   window.renderMrEssenceStockView = renderMrEssenceStockView;
