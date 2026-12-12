@@ -3303,6 +3303,23 @@ function initSalesAndPdv() {
     return canal;
   };
 
+const setPdvOverlayVisible = (visible) => {
+    if (!pdvOverlay) return;
+    if (visible) {
+      pdvOverlay.classList.add('active');
+      pdvOverlay.style.setProperty('display', 'flex', 'important');
+      pdvOverlay.style.setProperty('opacity', '1', 'important');
+      pdvOverlay.style.setProperty('visibility', 'visible', 'important');
+      pdvOverlay.style.setProperty('z-index', '99999', 'important');
+    } else {
+      pdvOverlay.classList.remove('active');
+      pdvOverlay.style.setProperty('display', 'none', 'important');
+      pdvOverlay.style.opacity = '';
+      pdvOverlay.style.visibility = '';
+      pdvOverlay.style.zIndex = '';
+    }
+  };
+
   document.getElementById('btnOpenPdvModal')?.addEventListener('click', () => {
     modalCart = [];
     const genDisc = document.getElementById('modalGeneralDiscount');
@@ -3322,14 +3339,11 @@ function initSalesAndPdv() {
     if (qtyInput) qtyInput.value = '1';
     if (discountInput) discountInput.value = '0';
     if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
-    pdvOverlay?.classList.add('active');
+    setPdvOverlayVisible(true);
   });
 
-  document.getElementById('btnClosePdvModal')?.addEventListener('click', () => pdvOverlay?.classList.remove('active'));
-  document.getElementById('btnModalCancelSale')?.addEventListener('click', () => pdvOverlay?.classList.remove('active'));
-  document.getElementById('modalGeneralDiscount')?.addEventListener('input', () => {
-    renderModalCart();
-  });
+  document.getElementById('btnClosePdvModal')?.addEventListener('click', () => setPdvOverlayVisible(false));
+  document.getElementById('btnModalCancelSale')?.addEventListener('click', () => setPdvOverlayVisible(false));
 
   prodSel?.addEventListener('change', () => {
     const opt = prodSel.options[prodSel.selectedIndex];
