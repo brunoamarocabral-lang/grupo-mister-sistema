@@ -9942,23 +9942,15 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     const grossTotal = window.__gmPdvCart.reduce((acc, item) => acc + item.total, 0);
     const finalTotal = Math.max(0, grossTotal - generalDiscount);
 
-    // Atualiza o campo Total Final dentro do modal
-    const overlay = document.getElementById('pdvModalOverlay');
-    if (overlay) {
-      const totalEl =
-        document.getElementById('modalTotalFinal') ||
-        document.getElementById('modalFinalTotal') ||
-        Array.from(overlay.querySelectorAll('div, span, input')).find((el) => {
-          const prevLabel = el.previousElementSibling?.textContent || el.parentElement?.textContent || '';
-          return /Total Final/i.test(prevLabel) && el !== genDiscInput && el.tagName !== 'LABEL';
-        });
+    const totalEl =
+      document.getElementById('modalTotalFinal') ||
+      document.getElementById('modalFinalTotal');
 
-      if (totalEl) {
-        if ('value' in totalEl && totalEl.tagName === 'INPUT') {
-          totalEl.value = formatBrCurrency(finalTotal);
-        } else {
-          totalEl.textContent = formatBrCurrency(finalTotal);
-        }
+    if (totalEl) {
+      if ('value' in totalEl && totalEl.tagName === 'INPUT') {
+        totalEl.value = formatBrCurrency(finalTotal);
+      } else {
+        totalEl.textContent = formatBrCurrency(finalTotal);
       }
     }
 
@@ -10002,8 +9994,9 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     let prod = allProds.find((p) => String(p.id ?? p.cod ?? '') === selectedId);
     if (!prod && typedName) {
       const lower = typedName.toLowerCase();
-      prod = allProds.find((p) => String(p.name || p.nome || '').toLowerCase() === lower) ||
-             allProds.find((p) => String(p.name || p.nome || '').toLowerCase().includes(lower));
+      prod =
+        allProds.find((p) => String(p.name || p.nome || '').toLowerCase() === lower) ||
+        allProds.find((p) => String(p.name || p.nome || '').toLowerCase().includes(lower));
     }
 
     const itemName = prod ? (prod.name || prod.nome || typedName) : typedName;
