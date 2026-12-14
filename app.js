@@ -3024,105 +3024,6 @@ function renderRecompraAndBatches() {
 // ============================================================================
 // 8. DASHBOARD, PDV, BOTÃO AÇÕES ▾, EDIÇÃO ITEM POR ITEM & VISUALIZAÇÃO
 // ============================================================================
-function renderDashboard() {
-  const list = Array.isArray(sales) ? sales : [];
-  const adminFlag = typeof isCurrentUserAdmin === 'function' ? isCurrentUserAdmin() : true;
-  const money = (v) =>
-    typeof fmtBRL === 'function'
-      ? fmtBRL(v)
-      : `R$ ${Number(v || 0).toFixed(2).replace('.', ',')}`;
-
-  const totalVendas = list.reduce((acc, s) => acc + Number(s?.total || 0), 0);
-  const totalQty = list.length;
-  const ticketMedio = totalQty > 0 ? totalVendas / totalQty : 0;
-
-  const vendasPresenciais = list.filter((s) => s?.type !== 'Online / Nuvemshop');
-  const vendasOnline = list.filter((s) => s?.type === 'Online / Nuvemshop');
-  const totalPresencialVal = vendasPresenciais.reduce((acc, s) => acc + Number(s?.total || 0), 0);
-  const totalOnlineVal = vendasOnline.reduce((acc, s) => acc + Number(s?.total || 0), 0);
-
-  const sharePresencial = totalVendas > 0 ? Number(((totalPresencialVal / totalVendas) * 100).toFixed(1)) : 0;
-  const shareOnline = totalVendas > 0 ? Number(((totalOnlineVal / totalVendas) * 100).toFixed(1)) : 0;
-
-  const pendingShipments = list.filter((s) => {
-    const statusStr = `${s?.orderStatus || ''} ${s?.status || ''}`.toLowerCase();
-    return statusStr.includes('separa') || statusStr.includes('pendente') || statusStr.includes('envio');
-  }).length;
-
-  const setText = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-
-  setText('dashReceita', adminFlag ? money(totalVendas) : 'Restrito');
-  setText('dashTotalQty', `${totalQty} pedido(s)`);
-  setText('dashTicketMedio', adminFlag ? money(ticketMedio) : 'Restrito');
-  setText('dashPendingShipments', `${pendingShipments} pedido(s)`);
-  setText('dashPresencialCount', `${vendasPresenciais.length} pedidos`);
-  setText('dashOnlineCount', `${vendasOnline.length} pedidos`);
-
-  const clientList = Array.isArray(clients) ? clients : [];
-  const recompraCount = clientList.filter((c) => {
-    const orders = typeof getClientSalesHistory === 'function' ? getClientSalesHistory(c) : [];
-    return orders.length > 1;
-  }).length;
-  setText('dashRecompraCount', `${recompraCount} cliente(s)`);
-
-  const barPres = document.getElementById('chartBarPresencial');
-  const barOnl = document.getElementById('chartBarOnline');
-  if (barPres) barPres.style.width = `${sharePresencial}%`;
-  if (barOnl) barOnl.style.width = `${shareOnline}%`;
-  setText('chartBarPresencialLabel', `${money(totalPresencialVal)} (${sharePresencial}%)`);
-  setText('chartBarOnlineLabel', `${money(totalOnlineVal)} (${shareOnline}%)`);
-
-  const tbody = document.getElementById('dashTableSales');
-  if (tbody) {
-    tbody.innerHTML = list.slice(0, 6).map((s) => {
-      const shipLabel = s?.shippingMethod || 'Retirada na Loja';
-      const shipBadge =
-        shipLabel === 'Motoboy'
-          ? `<span class="badge-tag badge-motoboy">Motoboy</span>`
-          : shipLabel === 'Correios'
-          ? `<span class="badge-tag badge-correios">Correios</span>`
-          : `<span class="badge-tag badge-info">Loja</span>`;
-      const channelBadge =
-        s?.type === 'Online / Nuvemshop'
-          ? `<span class="badge-tag badge-nuvem">Nuvemshop</span>`
-          : `<span class="badge-tag badge-info">Loja</span>`;
-      const st = s?.orderStatus || 'Em Separação';
-      const stBadgeClass =
-        typeof getOrderStatusBadgeClass === 'function'
-          ? getOrderStatusBadgeClass(st)
-          : 'badge-info';
-
-      return `
-        <tr>
-          <td>${s?.date || '—'}</td>
-          <td><strong>#${s?.id || '—'}</strong></td>
-          <td>${channelBadge}</td>
-          <td>${s?.items || 'Venda PDV'}</td>
-          <td>${shipBadge}</td>
-          <td><span class="badge-tag ${stBadgeClass}">${st}</span></td>
-          <td><span class="badge-tag badge-info">${s?.payment || 'Pix'}</span></td>
-          ${adminFlag ? `<td><strong style="color:#34d399;">${money(s?.total)}</strong></td>` : ''}
-        </tr>
-      `;
-    }).join('');
-  }
-}
-
-window.renderDashboard = renderDashboard;
-async function pushStockToNuvemshop(product) {
-  if (!product || !product.nuvemId || !product.nuvemVarId || !authToken) return false;
-  try {
-    const res = await fetch(`${BACKEND_API_URL}/api/nuvemshop/sync-stock`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ productId: product.nuvemId, variantId: product.nuvemVarId, newQty: product.qty })
-    });
-    return res.ok;
-  } catch (_) { return false; }
-}
 
 function populateSelectDropdowns() {
   const clientOptions = `<option value="">Consumidor Balcão / Avulso</option>` + clients.map(c => `<option value="${c.cod}">${c.name} (${c.cpf || c.phone || c.cod})</option>`).join('');
@@ -5190,15 +5091,6 @@ function ensureClientFormAndViewModals() {
   }
 }
 
-window.openNewClientModal = function () {
-  ensureClientFormAndViewModals();
-  document.getElementById('clientEditCod').value = '';
-  document.getElementById('clientFormModalTitle').textContent = 'Cadastrar Cliente';
-  document.getElementById('formClientFull')?.reset();
-  document.getElementById('clientFormAgePreview').textContent = 'Data de nascimento não informada.';
-  document.getElementById('clientFormAddressPreview').innerHTML = 'Sem endereço preenchido.';
-  document.getElementById('clientFormModalOverlay')?.classList.add('active');
-};
 
 window.openEditClientModal = function (cod) {
   ensureClientFormAndViewModals();
@@ -7512,87 +7404,6 @@ function updateFinanceOverviewCards() {
 
 window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
-(function ensureFinanceOverviewLoop() {
-  if (window.__gmFinLoopStarted) return;
-  window.__gmFinLoopStarted = true;
-
-  if (typeof renderAllFinanceModule === 'function' && !renderAllFinanceModule.__gmWrapped) {
-    const orig = renderAllFinanceModule;
-    window.renderAllFinanceModule = function (...args) {
-      const res = orig.apply(this, args);
-      updateFinanceOverviewCards();
-      return res;
-    };
-    window.renderAllFinanceModule.__gmWrapped = true;
-  }
-
-  setInterval(() => {
-    const grossEl = document.getElementById('finMetricGross');
-    if (grossEl && grossEl.offsetParent !== null) {
-      updateFinanceOverviewCards();
-    }
-  }, 1500);
-})();
-function updateFinanceOverviewCards() {
-  const salesList = Array.isArray(sales) ? sales : [];
-  const entries =
-    typeof gmReadJson === 'function' && typeof GM_FIN_KEYS !== 'undefined'
-      ? gmReadJson(GM_FIN_KEYS.entries) || []
-      : [];
-
-  const money = (v) => {
-    if (typeof gmFormatCurrency === 'function') return gmFormatCurrency(v);
-    if (typeof fmtBRL === 'function') return fmtBRL(v);
-    return `R$ ${Number(v || 0).toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
-  };
-
-  const receitaVendas = salesList.reduce((acc, s) => acc + Number(s?.total || 0), 0);
-  const receitaLancamentos = entries
-    .filter((e) => e?.type === 'Receita')
-    .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
-
-  const receitaBruta = receitaVendas > 0 ? receitaVendas : receitaLancamentos;
-
-  const custoItensVendas = salesList.reduce((acc, s) => {
-    if (!Array.isArray(s?.rawItems)) return acc;
-    return (
-      acc +
-      s.rawItems.reduce((sum, it) => {
-        const qty = Number(it?.qty || 1);
-        const cost = Number(it?.cost || it?.unitCost || 0);
-        return sum + qty * cost;
-      }, 0)
-    );
-  }, 0);
-
-  const cmvEstimado = custoItensVendas > 0 ? custoItensVendas : receitaBruta * 0.45;
-
-  const despesasLancamentos = entries
-    .filter((e) => e?.type === 'Despesa')
-    .reduce((acc, e) => acc + Number(e?.amount || 0), 0);
-
-  const lucroLiquido = receitaBruta - cmvEstimado - despesasLancamentos;
-
-  const setMetric = (ids, val) => {
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) {
-        el.textContent = val;
-        return;
-      }
-    }
-  };
-
-  setMetric(['finMetricGross', 'finMetricReceita'], money(receitaBruta));
-  setMetric(['finMetricCmv'], money(cmvEstimado));
-  setMetric(['finMetricExpenses', 'finMetricDespesas'], money(despesasLancamentos));
-  setMetric(['finMetricNetProfit', 'finMetricNetProf', 'finMetricLucro'], money(lucroLiquido));
-}
-
-window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
 (function startFinanceOverviewAutoSync() {
   if (window.__gmFinAutoSync) return;
@@ -9217,7 +9028,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       };background:${isActive ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'};color:${
         isActive ? '#fbbf24' : '#e5e7eb'
       };font-weight:600;font-size:0.82rem;cursor:pointer;`;
-
+    `;
     const tablesHtml =
       activeStockSubtab === 'all'
         ? renderFullParityTableHtml({
