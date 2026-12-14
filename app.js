@@ -3908,10 +3908,6 @@ function initFinanceModule() {
   }
 })();
 
-  if (typeof _originalLogoutBeforeLgpd === 'function') {
-    return _originalLogoutBeforeLgpd(showMsg);
-  }
-};
 
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.gm-gh-action-wrap') && !e.target.closest('.gm-gh-dropdown')) {
@@ -10303,5 +10299,658 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       e.preventDefault();
       handleSaveClient(overlay);
     }
+  });
+})();
+const sealedUnits = sealed.reduce((acc, i) => acc + Number(i.totalQty || i.qty || i.quantity || 0), 0);
+
+  return `
+    <div class="mr-essence-stock-summary">
+      <div class="stock-card">
+        <span>Decants</span>
+        <strong>${decants.length} itens (${decantUnits} un.)</strong>
+      </div>
+      <div class="stock-card">
+        <span>Frascos Lacrados</span>
+        <strong>${sealed.length} itens (${sealedUnits} un.)</strong>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 1. SELETOR DE TEMA (ESCURO x CLARO) COM PERSISTÊNCIA EM LOCALSTORAGE
+// ============================================================================
+(function initThemeToggleUpgrade() {
+  const STORAGE_KEY = 'gm_theme_mode';
+  const body = document.body;
+
+  function applyTheme(mode) {
+    const isLight = mode === 'light';
+    body.classList.toggle('gm-theme-light', isLight);
+    body.classList.toggle('gm-theme-dark', !isLight);
+    body.setAttribute('data-theme', isLight ? 'light' : 'dark');
+    try {
+      localStorage.setItem(STORAGE_KEY, isLight ? 'light' : 'dark');
+    } catch (_) {}
+
+    const btn = document.getElementById('gmThemeToggleBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(isLight));
+      btn.setAttribute('title', isLight ? 'Mudar para Tema Escuro' : 'Mudar para Tema Claro');
+      btn.innerHTML = isLight
+        ? '<span aria-hidden="true">🌙</span><span>Escuro</span>'
+        : '<span aria-hidden="true">☀️</span><span>Claro</span>';
+    }
+  }
+
+  function injectThemeStyles() {
+    if (document.getElementById('gmUpgradeStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'gmUpgradeStyles';
+    style.textContent = `
+      .gm-theme-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+      }
+      .gm-theme-btn.is-pill {
+        width: auto;
+        padding: 0 14px;
+        height: 38px;
+      }
+      .gm-theme-btn:hover {
+        transform: translateY(-1px);
+      }
+
+      /* Tema Claro aplicado apenas quando ativado */
+      body.gm-theme-light {
+        background-color: #f4f6f9 !important;
+        color: #0f172a !important;
+      }
+      body.gm-theme-light .sidebar,
+      body.gm-theme-light aside,
+      body.gm-theme-light .card,
+      body.gm-theme-light .panel,
+      body.gm-theme-light .modal-content,
+      body.gm-theme-light table {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #e2e8f0 !important;
+      }
+      body.gm-theme-light .gm-theme-btn {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+      }
+
+      /* Badge de Venda Não Finalizada */
+      .gm-badge-unfinalized {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: rgba(245, 158, 11, 0.16);
+        color: #d97706;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        white-space: nowrap;
+      }
+
+      /* Modal / Drawer de Filtros Multicritério */
+      #gmSalesFilterModal {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: flex-end;
+        background: rgba(15, 23, 42, 0.55);
+      }
+      #gmSalesFilterModal.open {
+        display: flex;
+      }
+      #gmSalesFilterDrawer {
+        width: min(460px, 100vw);
+        height: 100%;
+        overflow-y: auto;
+        padding: 20px;
+        background: #111827;
+        color: #f9fafb;
+        box-shadow: -10px 0 30px rgba(0, 0, 0, 0.35);
+      }
+      body.gm-theme-light #gmSalesFilterDrawer {
+        background: #ffffff;
+        color: #0f172a;
+      }
+      .gm-filter-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 14px;
+      }
+      .gm-filter-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .gm-filter-field.full {
+        grid-column: 1 / -1;
+      }
+      .gm-filter-field label {
+        font-size: 12px;
+        font-weight: 600;
+        opacity: 0.85;
+      }
+      .gm-filter-field input,
+      .gm-filter-field select {
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: transparent;
+        color: inherit;
+        font-size: 13px;
+      }
+      .gm-filter-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+        position: sticky;
+        bottom: 0;
+        padding-top: 12px;
+        background: inherit;
+      }
+      .gm-filter-actions button {
+        flex: 1;
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+      }
+      .gm-btn-apply {
+        background: #2563eb;
+        color: #ffffff;
+      }
+      .gm-btn-clear {
+        background: transparent;
+        border-color: rgba(148, 163, 184, 0.4) !important;
+        color: inherit;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function mountThemeButton() {
+    if (document.getElementById('gmThemeToggleBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'gmThemeToggleBtn';
+    btn.type = 'button';
+    btn.className = 'gm-theme-btn';
+    btn.addEventListener('click', () => {
+      const next = body.classList.contains('gm-theme-light') ? 'dark' : 'light';
+      applyTheme(next);
+    });
+
+    const sidebar =
+      document.querySelector('.sidebar') ||
+      document.querySelector('aside') ||
+      document.querySelector('[class*="sidebar"]');
+
+    if (sidebar) {
+      btn.classList.add('is-pill');
+      sidebar.appendChild(btn);
+    } else {
+      btn.style.position = 'fixed';
+      btn.style.bottom = '18px';
+      btn.style.left = '18px';
+      btn.style.zIndex = '9990';
+      document.body.appendChild(btn);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    injectThemeStyles();
+    mountThemeButton();
+    let saved = 'dark';
+    try {
+      saved = localStorage.getItem(STORAGE_KEY) || 'dark';
+    } catch (_) {}
+    applyTheme(saved);
+  });
+})();
+
+// ============================================================================
+// 2 & 3. HISTÓRICO DE VENDAS: FILTRO MULTICRITÉRIO, NÃO FINALIZADAS E 12/12/2026
+// ============================================================================
+(function initSalesHistoryUpgrades() {
+  const DEFAULT_FILTERS = {
+    vendedor: '',
+    dataInicio: '',
+    dataFim: '',
+    cliente: '',
+    tipoVenda: '',
+    imei: '',
+    serialNumber: '',
+    valorMin: '',
+    valorMax: '',
+    produto: '',
+    canalVenda: '',
+    status: '',
+    login: ''
+  };
+
+  window.gmSalesFilterState = { ...DEFAULT_FILTERS };
+
+  function isSaleFinalized(sale) {
+    if (!sale || typeof sale !== 'object') return false;
+    const status = String(sale.status || sale.situacao || sale.paymentStatus || '').toLowerCase();
+    if (sale.finalizada === false || sale.isFinalized === false) return false;
+    if (
+      status.includes('nao finaliz') ||
+      status.includes('não finaliz') ||
+      status.includes('pendente') ||
+      status.includes('recusad') ||
+      status.includes('cancelad') ||
+      status.includes('rascunho') ||
+      status.includes('aberto')
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  window.gmIsSaleFinalized = isSaleFinalized;
+
+  window.gmComputeEffectiveSalesTotal = function (salesList) {
+    if (!Array.isArray(salesList)) return 0;
+    return salesList.reduce((sum, sale) => {
+      if (!isSaleFinalized(sale)) return sum;
+      const val = Number(sale.total ?? sale.valorTotal ?? sale.valor ?? sale.amount ?? 0);
+      return sum + (Number.isFinite(val) ? val : 0);
+    }, 0);
+  };
+
+  function getActiveFilterCount(filters = window.gmSalesFilterState) {
+    return Object.values(filters).filter((v) => String(v ?? '').trim() !== '').length;
+  }
+
+  function parseSaleDateMs(sale) {
+    const raw = sale?.dataVenda || sale?.data || sale?.createdAt || sale?.date || sale?.criadoEm || '';
+    if (!raw) return null;
+    if (typeof raw === 'number') return raw;
+    // Suporta formato dd/mm/yyyy ou yyyy-mm-dd ou ISO
+    const brMatch = String(raw).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (brMatch) {
+      const [, dd, mm, yyyy] = brMatch;
+      return new Date(Number(yyyy), Number(mm) - 1, Number(dd)).getTime();
+    }
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  function dateInputToStartMs(yyyyMmDd) {
+    if (!yyyyMmDd) return null;
+    const [y, m, d] = yyyyMmDd.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  }
+
+  function dateInputToEndMs(yyyyMmDd) {
+    if (!yyyyMmDd) return null;
+    const [y, m, d] = yyyyMmDd.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+  }
+
+  window.gmFilterSales = function (salesList, filters = window.gmSalesFilterState) {
+    if (!Array.isArray(salesList)) return [];
+    const f = filters || DEFAULT_FILTERS;
+
+    const startMs = dateInputToStartMs(f.dataInicio);
+    const endMs = dateInputToEndMs(f.dataFim);
+    const minVal = f.valorMin !== '' ? Number(f.valorMin) : null;
+    const maxVal = f.valorMax !== '' ? Number(f.valorMax) : null;
+
+    return salesList.filter((sale) => {
+      if (!sale) return false;
+
+      if (f.vendedor) {
+        const v = String(sale.vendedor || sale.seller || sale.usuario || '').toLowerCase();
+        if (!v.includes(f.vendedor.toLowerCase())) return false;
+      }
+
+      if (startMs !== null || endMs !== null) {
+        const saleMs = parseSaleDateMs(sale);
+        if (saleMs === null) return false;
+        if (startMs !== null && saleMs < startMs) return false;
+        if (endMs !== null && saleMs > endMs) return false;
+      }
+
+      if (f.cliente) {
+        const c = String(sale.cliente || sale.client || sale.customerName || '').toLowerCase();
+        if (!c.includes(f.cliente.toLowerCase())) return false;
+      }
+
+      if (f.tipoVenda) {
+        const t = String(sale.tipoVenda || sale.saleType || sale.tipo || '').toLowerCase();
+        if (!t.includes(f.tipoVenda.toLowerCase())) return false;
+      }
+
+      if (f.imei) {
+        const blob = JSON.stringify(sale).toLowerCase();
+        if (!blob.includes(f.imei.trim().toLowerCase())) return false;
+      }
+
+      if (f.serialNumber) {
+        const sn = String(sale.serialNumber || sale.serial || sale.numeroSerie || '').toLowerCase();
+        if (!sn.includes(f.serialNumber.trim().toLowerCase())) return false;
+      }
+
+      const val = Number(sale.total ?? sale.valorTotal ?? sale.valor ?? sale.amount ?? 0);
+      if (minVal !== null && Number.isFinite(minVal) && val < minVal) return false;
+      if (maxVal !== null && Number.isFinite(maxVal) && val > maxVal) return false;
+
+      if (f.produto) {
+        const prod = String(sale.produto || sale.aparelho || sale.modelo || sale.item || '').toLowerCase();
+        const itemsBlob = JSON.stringify(sale.itens || sale.items || '').toLowerCase();
+        if (!prod.includes(f.produto.toLowerCase()) && !itemsBlob.includes(f.produto.toLowerCase())) {
+          return false;
+        }
+      }
+
+      if (f.canalVenda) {
+        const canal = String(sale.canalVenda || sale.canal || sale.channel || '').toLowerCase();
+        if (!canal.includes(f.canalVenda.toLowerCase())) return false;
+      }
+
+      if (f.status) {
+        if (f.status === 'nao_finalizada' && isSaleFinalized(sale)) return false;
+        if (f.status === 'finalizada' && !isSaleFinalized(sale)) return false;
+        if (!['nao_finalizada', 'finalizada'].includes(f.status)) {
+          const st = String(sale.status || sale.situacao || '').toLowerCase();
+          if (!st.includes(f.status.toLowerCase())) return false;
+        }
+      }
+
+      if (f.login) {
+        const lg = String(sale.login || sale.userLogin || sale.operador || '').toLowerCase();
+        if (!lg.includes(f.login.toLowerCase())) return false;
+      }
+
+      return true;
+    });
+  };
+
+  window.gmRenderUnfinalizedBadge = function (sale) {
+    if (isSaleFinalized(sale)) return '';
+    return `<span class="gm-badge-unfinalized" title="Venda não finalizada — fora do faturamento efetivado">⚠ Não finalizada</span>`;
+  };
+
+  // Diagnóstico rápido no console para investigar venda do dia 12/12/2026
+  window.gmInspectSale12122026 = function (salesList) {
+    const list = Array.isArray(salesList) ? salesList : (window.vendas || window.sales || []);
+    const matches = list.filter((s) => {
+      const ms = parseSaleDateMs(s);
+      if (!ms) return false;
+      const d = new Date(ms);
+      return d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 12;
+    });
+    console.group('[GM Diagnóstico] Vendas em 12/12/2026');
+    console.log('Total encontrado no array atual:', matches.length);
+    console.table(
+      matches.map((m) => ({
+        id: m.id || m.codigo || '-',
+        dataRaw: m.dataVenda || m.data || m.createdAt || '-',
+        status: m.status || m.paymentStatus || '-',
+        finalizada: isSaleFinalized(m),
+        valor: m.total ?? m.valorTotal ?? m.valor ?? 0
+      }))
+    );
+    console.groupEnd();
+    return matches;
+  };
+
+  function buildFilterModal() {
+    if (document.getElementById('gmSalesFilterModal')) return;
+    const modal = document.createElement('div');
+    modal.id = 'gmSalesFilterModal';
+    modal.innerHTML = `
+      <div id="gmSalesFilterDrawer" role="dialog" aria-modal="true" aria-label="Filtros de Vendas">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;font-size:18px;">Filtros de Vendas</h3>
+          <button type="button" id="gmCloseFilterModal" style="background:none;border:none;color:inherit;font-size:20px;cursor:pointer;">✕</button>
+        </div>
+        <div class="gm-filter-grid">
+          <div class="gm-filter-field">
+            <label for="fVendedor">Vendedor</label>
+            <input id="fVendedor" type="text" placeholder="Nome do vendedor" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fLogin">Login / Operador</label>
+            <input id="fLogin" type="text" placeholder="Usuário ou e-mail" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fDataInicio">Data venda</label>
+            <input id="fDataInicio" type="date" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fDataFim">Até</label>
+            <input id="fDataFim" type="date" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fCliente">Cliente</label>
+            <input id="fCliente" type="text" placeholder="Nome ou CPF/telefone" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fTipoVenda">Tipo de venda</label>
+            <input id="fTipoVenda" type="text" placeholder="Ex.: Varejo, Troca, Atacado" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fImei">IMEI</label>
+            <input id="fImei" type="text" placeholder="IMEI do aparelho" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fSerialNumber">Serial Number</label>
+            <input id="fSerialNumber" type="text" placeholder="Número de série" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fValorMin">Faixa de Valor (Mín. R$)</label>
+            <input id="fValorMin" type="number" step="0.01" placeholder="0,00" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fValorMax">Faixa de Valor (Máx. R$)</label>
+            <input id="fValorMax" type="number" step="0.01" placeholder="99999,00" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fProduto">Aparelho / Produto</label>
+            <input id="fProduto" type="text" placeholder="Ex.: iPhone 15, AirPods" />
+          </div>
+          <div class="gm-filter-field">
+            <label for="fCanalVenda">Canal de Venda</label>
+            <input id="fCanalVenda" type="text" placeholder="Ex.: Loja Física, WhatsApp, Instagram" />
+          </div>
+          <div class="gm-filter-field full">
+            <label for="fStatus">Status</label>
+            <select id="fStatus">
+              <option value="">Todos</option>
+              <option value="finalizada">Finalizada</option>
+              <option value="nao_finalizada">Não finalizada</option>
+              <option value="pendente">Pendente</option>
+              <option value="recusado">Recusado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+        <div class="gm-filter-actions">
+          <button type="button" class="gm-btn-clear" id="gmClearFiltersBtn">Limpar filtros</button>
+          <button type="button" class="gm-btn-apply" id="gmApplyFiltersBtn">Atualizar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+    document.getElementById('gmCloseFilterModal').addEventListener('click', () => {
+      modal.classList.remove('open');
+    });
+
+    document.getElementById('gmClearFiltersBtn').addEventListener('click', () => {
+      window.gmSalesFilterState = { ...DEFAULT_FILTERS };
+      Object.keys(DEFAULT_FILTERS).forEach((key) => {
+        const elId = 'f' + key.charAt(0).toUpperCase() + key.slice(1);
+        const input = document.getElementById(elId);
+        if (input) input.value = '';
+      });
+      updateFilterCounterBadge();
+      if (typeof window.renderSalesHistory === 'function') window.renderSalesHistory();
+      if (typeof window.renderVendas === 'function') window.renderVendas();
+      document.dispatchEvent(new CustomEvent('gm:sales-filters-changed', { detail: window.gmSalesFilterState }));
+    });
+
+    document.getElementById('gmApplyFiltersBtn').addEventListener('click', () => {
+      window.gmSalesFilterState = {
+        vendedor: document.getElementById('fVendedor').value.trim(),
+        dataInicio: document.getElementById('fDataInicio').value,
+        dataFim: document.getElementById('fDataFim').value,
+        cliente: document.getElementById('fCliente').value.trim(),
+        tipoVenda: document.getElementById('fTipoVenda').value.trim(),
+        imei: document.getElementById('fImei').value.trim(),
+        serialNumber: document.getElementById('fSerialNumber').value.trim(),
+        valorMin: document.getElementById('fValorMin').value,
+        valorMax: document.getElementById('fValorMax').value,
+        produto: document.getElementById('fProduto').value.trim(),
+        canalVenda: document.getElementById('fCanalVenda').value.trim(),
+        status: document.getElementById('fStatus').value,
+        login: document.getElementById('fLogin').value.trim()
+      };
+      updateFilterCounterBadge();
+      modal.classList.remove('open');
+      if (typeof window.renderSalesHistory === 'function') window.renderSalesHistory();
+      if (typeof window.renderVendas === 'function') window.renderVendas();
+      document.dispatchEvent(new CustomEvent('gm:sales-filters-changed', { detail: window.gmSalesFilterState }));
+    });
+  }
+
+  function updateFilterCounterBadge() {
+    const count = getActiveFilterCount();
+    const badge = document.getElementById('gmFilterActiveCount');
+    if (badge) {
+      badge.textContent = String(count);
+      badge.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+  }
+
+  window.gmOpenSalesFilters = function () {
+    buildFilterModal();
+    document.getElementById('gmSalesFilterModal').classList.add('open');
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    buildFilterModal();
+    updateFilterCounterBadge();
+  });
+})();
+
+// ============================================================================
+// LIGAÇÃO AUTOMÁTICA DO BOTÃO "FILTROS" + TABELA DE VENDAS
+// ============================================================================
+(function wireSalesFilterButtonAndTable() {
+  function mountFilterButton() {
+    if (document.getElementById('gmOpenFiltersBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'gmOpenFiltersBtn';
+    btn.type = 'button';
+    btn.className = 'gm-open-filters-btn';
+    btn.innerHTML = `
+      <span>Filtros</span>
+      <span id="gmFilterActiveCount" class="gm-filter-count" style="display:none;">0</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (typeof window.gmOpenSalesFilters === 'function') {
+        window.gmOpenSalesFilters();
+      }
+    });
+
+    const host =
+      document.querySelector('#salesFiltersBar, .sales-filters-bar, [data-sales-filters], .vendas-filtros') ||
+      document.querySelector('h1, h2, h3');
+
+    if (host && host.parentElement) {
+      host.parentElement.insertBefore(btn, host.nextSibling);
+    } else {
+      document.body.prepend(btn);
+    }
+  }
+
+  function injectFilterButtonStyles() {
+    if (document.getElementById('gmFilterBtnStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'gmFilterBtnStyles';
+    style.textContent = `
+      .gm-open-filters-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        margin: 8px 0;
+      }
+      .gm-filter-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #f59e0b;
+        color: #111827;
+        font-size: 11px;
+        font-weight: 800;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // Envolve funções conhecidas de renderização de vendas caso existam
+  ['renderVendas', 'renderSalesHistory', 'renderSalesTable'].forEach((fnName) => {
+    const orig = window[fnName];
+    if (typeof orig === 'function' && !orig.__gmWrappedWithFilter) {
+      const wrapped = function (...args) {
+        if (Array.isArray(args[0]) && typeof window.gmFilterSales === 'function') {
+          args[0] = window.gmFilterSales(args[0], window.gmSalesFilterState);
+        }
+        return orig.apply(this, args);
+      };
+      wrapped.__gmWrappedWithFilter = true;
+      window[fnName] = wrapped;
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    injectFilterButtonStyles();
+    mountFilterButton();
   });
 })();
