@@ -9022,13 +9022,12 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
     panel.style.display = 'block';
 
-    const tabBtnStyle = (isActive) =>
-      `padding:7px 14px;border-radius:8px;border:1px solid ${
-        isActive ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.12)'
-      };background:${isActive ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'};color:${
-        isActive ? '#fbbf24' : '#e5e7eb'
-      };font-weight:600;font-size:0.82rem;cursor:pointer;`;
-    `;
+  const tabBtnStyle = (isActive) =>
+  `padding:7px 14px;border-radius:8px;border:1px solid ${
+    isActive ? 'rgba(245,158,11,0.5)' : 'rgba(255,255,255,0.12)'
+  };background:${isActive ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'};color:${
+    isActive ? '#fbbf24' : '#e5e7eb'
+  };font-weight:600;font-size:0.82rem;cursor:pointer;`;
     const tablesHtml =
       activeStockSubtab === 'all'
         ? renderFullParityTableHtml({
