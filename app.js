@@ -9058,7 +9058,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
           });
 
     panel.innerHTML = `
-     <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px;">
+     <div>
         <div>
           <h3 style="margin:0;font-size:1.05rem;">MR. ESSENCE | Estoque Geral, Decants & Lacrados</h3>
           <small style="opacity:0.75;">${decants.length} item(ns) em Decants • ${sealed.length} item(ns) em Lacrado • Use Ações ▾ em cada linha para editar todos os campos.</small>
