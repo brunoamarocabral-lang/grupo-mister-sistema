@@ -10113,20 +10113,6 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 })();
 const sealedUnits = sealed.reduce((acc, i) => acc + Number(i.totalQty || i.qty || i.quantity || 0), 0);
 
-  return `
-    <div class="mr-essence-stock-summary">
-      <div class="stock-card">
-        <span>Decants</span>
-        <strong>${decants.length} itens (${decantUnits} un.)</strong>
-      </div>
-      <div class="stock-card">
-        <span>Frascos Lacrados</span>
-        <strong>${sealed.length} itens (${sealedUnits} un.)</strong>
-      </div>
-    </div>
-  `;
-}
-
 // ============================================================================
 // 1. SELETOR DE TEMA (ESCURO x CLARO) COM PERSISTÊNCIA EM LOCALSTORAGE
 // ============================================================================
