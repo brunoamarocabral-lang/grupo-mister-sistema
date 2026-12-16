@@ -10112,5 +10112,3 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     }
   });
 })();
-const sealedUnits = sealed.reduce((acc, i) => acc + Number(i.totalQty || i.qty || i.quantity || 0), 0);
-
