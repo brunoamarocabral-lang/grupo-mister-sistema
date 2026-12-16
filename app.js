@@ -2697,9 +2697,10 @@ btnConfirm?.addEventListener('click', async () => {
     overlay.style.display = 'none';
   }
 
-  if (typeof renderAll === 'function') renderAll();
+if (typeof renderAll === 'function') renderAll();
   if (typeof showToast === 'function') showToast(`${totalImported} produto(s) importados e salvos no estoque!`);
-});
+  });
+}
 
 function parseNuvemshopCsv(csvText) {
   const rows = parseCsvMatrixRfc4180(csvText);
