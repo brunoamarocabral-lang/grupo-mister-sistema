@@ -3340,7 +3340,7 @@ const setPdvOverlayVisible = (visible) => {
 
       modalCart.forEach(item => {
         const prod = products.find(p => p.id === item.prodId);
-        if (prod) { prod.qty = Math.max(0, prod.qty - item.qty); pushStockToNuvemshop(prod); }
+       if (prod) { prod.qty = Math.max(0, prod.qty - item.qty); if (typeof pushStockToNuvemshop === 'function') pushStockToNuvemshop(prod); else if (typeof window.pushStockToNuvemshop === 'function') window.pushStockToNuvemshop(prod); }
       });
 
       const isStorePickup = shippingMethod === 'Retirada na Loja';
