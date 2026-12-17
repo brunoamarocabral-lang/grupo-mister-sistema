@@ -3297,7 +3297,6 @@ if (addItemBtn && !addItemBtn.dataset.mrBound) {
         }
       });
     }
-    });
   }
 
   if (confirmBtn && !confirmBtn.dataset.mrBound) {
