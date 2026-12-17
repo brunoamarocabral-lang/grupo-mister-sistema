@@ -871,3 +871,11 @@ tr:hover td {
   display: flex;
   flex-direction: column;
 }
+
+#toast,
+.toast,
+.toast-notification,
+#newShippingAlertBanner {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+}
