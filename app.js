@@ -9631,7 +9631,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
 
     const selectedId = String(prodSel?.value || '').trim();
     const typedName = String(searchInput?.value || '').trim();
-    const allProds = getAvailableProducts();
+   const allProds = typeof getAvailableProducts === 'function' ? getAvailableProducts() : (typeof products !== 'undefined' && Array.isArray(products) ? products : (Array.isArray(window.products) ? window.products : []));
 
     let prod = allProds.find((p) => String(p.id ?? p.cod ?? '') === selectedId);
     if (!prod && typedName) {
