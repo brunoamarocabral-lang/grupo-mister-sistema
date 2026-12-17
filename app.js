@@ -3288,15 +3288,14 @@ const setPdvOverlayVisible = (visible) => {
   }
 
 if (addItemBtn && !addItemBtn.dataset.mrBound) {
-      addItemBtn.dataset.mrBound = 'true';
-      addItemBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
-        if (typeof handleAddModalProduct === 'function') {
-          handleAddModalProduct();
-        }
-      });
-    }
+    addItemBtn.dataset.mrBound = 'true';
+    addItemBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+      if (typeof handleAddModalProduct === 'function') {
+        handleAddModalProduct();
+      }
+    });
   }
 
   if (confirmBtn && !confirmBtn.dataset.mrBound) {
