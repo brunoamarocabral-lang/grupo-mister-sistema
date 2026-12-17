@@ -3287,41 +3287,16 @@ const setPdvOverlayVisible = (visible) => {
     channelSelect.addEventListener('change', syncChannelToNotes);
   }
 
-  if (addItemBtn && !addItemBtn.dataset.mrBound) {
-    addItemBtn.dataset.mrBound = 'true';
-    addItemBtn.addEventListener('click', () => {
-      if (prodSel && !prodSel.value && searchInput?.value) {
-        const normTyped = normalizePdvSearchText(searchInput.value);
-        const list = getPdvAvailableProductsList();
-        const matched =
-          list.find((p) => normalizePdvSearchText(p.name) === normTyped) ||
-          list.find((p) => normalizePdvSearchText(p.name).includes(normTyped));
-        if (matched) {
-          selectPdvSearchedProduct(matched);
+if (addItemBtn && !addItemBtn.dataset.mrBound) {
+      addItemBtn.dataset.mrBound = 'true';
+      addItemBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+        if (typeof handleAddModalProduct === 'function') {
+          handleAddModalProduct();
         }
-      }
-
-      const prod = products.find((p) => String(p.id) === String(prodSel?.value || ''));
-      const qty = parseInt(qtyInput?.value, 10) || 1;
-      if (!prod || qty > prod.qty) return showToast('Estoque insuficiente!');
-      const unitPrice = parseFloat(priceInput?.value) || prod.price;
-      const discount = parseFloat(discountInput?.value) || 0;
-
-      modalCart.push({
-        prodId: prod.id,
-        name: prod.name,
-        qty,
-        unitPrice,
-        total: Math.max(0, unitPrice * qty - discount)
       });
-      renderModalCart();
-
-      if (searchInput) searchInput.value = '';
-      if (prodSel) prodSel.value = '';
-      if (priceInput) priceInput.value = '';
-      if (qtyInput) qtyInput.value = '1';
-      if (discountInput) discountInput.value = '0';
-      if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
+    }
     });
   }
 
