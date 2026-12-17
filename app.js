@@ -3177,6 +3177,7 @@ function renderPdvProductSearchResults(query = '') {
     li.addEventListener('mousedown', (e) => {
       e.preventDefault();
       selectPdvSearchedProduct(prod);
+      resultsList.style.setProperty('display', 'none', 'important');
     });
     resultsList.appendChild(li);
   });
@@ -9900,12 +9901,13 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
       closePdvModalDirect();
       return;
     }
-
-    if (e.target.closest('#btnAddModalProduct')) {
-      e.preventDefault();
-      handleAddModalProduct();
-      return;
-    }
+   if (e.target.closest('#btnAddModalProduct')) {
+  e.preventDefault();
+  const prodResultsEl = document.getElementById('modalProductResults');
+  if (prodResultsEl) prodResultsEl.style.setProperty('display', 'none', 'important');
+  handleAddModalProduct();
+  return;
+}
 
     if (e.target.closest('#btnModalConfirmSale')) {
       e.preventDefault();
