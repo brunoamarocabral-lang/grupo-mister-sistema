@@ -1040,6 +1040,7 @@ const CloudSyncEngine = {
     }
   }
 };
+window.CloudSyncEngine = CloudSyncEngine;
 
 if (!cloudKeepAliveTimerId) {
   pingBackendKeepAlive();
@@ -5026,6 +5027,18 @@ function ensureClientFormAndViewModals() {
       const editCod = document.getElementById('clientEditCod').value;
       const nameVal = document.getElementById('clientFormName').value.trim().toUpperCase();
       if (!nameVal) return showToast('Informe o nome do cliente.');
+      const normalizedName = nameVal.trim().toUpperCase();
+const duplicateClient = Array.isArray(clients)
+  ? clients.find(
+      (c) =>
+        String(c?.name || '').trim().toUpperCase() === normalizedName &&
+        (!editCod || String(c?.cod || '') !== String(editCod))
+    )
+  : null;
+
+if (duplicateClient) {
+  return showToast(`Já existe um cliente cadastrado com o nome "${nameVal}".`);
+}
 
       const payload = {
         name: nameVal,
@@ -5059,7 +5072,16 @@ function ensureClientFormAndViewModals() {
 
       saveAll();
       renderAll();
-      closeFormModal();
+      if (typeof closeFormModal === 'function') {
+  closeFormModal();
+}
+
+const clientFormEl = document.getElementById('formClientFull');
+const clientModalOverlay = clientFormEl?.closest('.modal-overlay');
+if (clientModalOverlay) {
+  clientModalOverlay.classList.remove('active');
+  clientModalOverlay.style.setProperty('display', 'none', 'important');
+}
     });
   }
 
