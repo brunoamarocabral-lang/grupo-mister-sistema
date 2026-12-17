@@ -9699,6 +9699,7 @@ window.updateFinanceOverviewCards = updateFinanceOverviewCards;
     if (discountInput) discountInput.value = '0';
     if (resultsList) resultsList.style.setProperty('display', 'none', 'important');
   }
+  window.handleAddModalProduct = handleAddModalProduct;
 
   function closePdvModalDirect() {
     const overlay = document.getElementById('pdvModalOverlay');
